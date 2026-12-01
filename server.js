@@ -5,10 +5,24 @@ import path from "path";
 if (fs.existsSync(".env")) {
   for (const line of fs.readFileSync(".env", "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
-    if (m && !process.env[m[1]]) {
-      process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
-    }
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
   }
+}
+
+const u = process.env.GIT_USERNAME || "skmodzofc";
+const t = process.env.GIT_ACCESS_TOKEN || "";
+if (t) {
+  const repo = `https://${u}:${t}@github.com/${u}/sk-modz-ofc.git`;
+  if (!fs.existsSync(".git")) {
+    spawnSync("git", ["init"], { stdio: "inherit" });
+    spawnSync("git", ["remote", "add", "origin", repo], { stdio: "inherit" });
+  } else {
+    spawnSync("git", ["remote", "set-url", "origin", repo], { stdio: "inherit" });
+  }
+  spawnSync("git", ["fetch", "origin", "main"], { stdio: "inherit" });
+  spawnSync("git", ["checkout", "-B", "main"], { stdio: "inherit" });
+  spawnSync("git", ["reset", "--hard", "origin/main"], { stdio: "inherit" });
+  spawnSync("git", ["branch", "--set-upstream-to=origin/main", "main"], { stdio: "inherit" });
 }
 
 if (!fs.existsSync(".zb_prisma_ok")) {
@@ -24,8 +38,7 @@ function scanDir(dir) {
     const p = path.join(dir, ent.name);
     if (ent.isDirectory()) scanDir(p);
     else if (ent.name.endsWith(".js")) {
-      const txt = fs.readFileSync(p, "utf8");
-      for (const m of txt.matchAll(/@prisma\/client-[a-z0-9]+/g)) found.add(m[0]);
+      for (const m of fs.readFileSync(p, "utf8").matchAll(/@prisma\/client-[a-z0-9]+/g)) found.add(m[0]);
     }
   }
 }
