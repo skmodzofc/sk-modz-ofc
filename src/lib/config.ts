@@ -47,8 +47,8 @@ export function skypayReady(cfg: Record<string, string>): boolean {
   return cfg.skypay_enabled === "true" && cfg.skypay_api_key.length > 0;
 }
 
-export function pspReady(cfg: Record<string, string>, server: 1 | 2 | 3 = 1): boolean {
-  const p = server === 1 ? "psp" : server === 2 ? "psp2" : "psp3";
+export function pspReady(cfg: Record<string, string>, server: 1 | 2 | 3 | 4 | 5 = 1): boolean {
+  const p = server === 1 ? "psp" : `psp${server}`;
   return (
     cfg[`${p}_enabled`] === "true" &&
     (cfg[`${p}_generate_url`] || "").trim().length > 0 &&

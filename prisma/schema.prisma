@@ -51,6 +51,8 @@ model Plan {
   pspProductId  String?
   pspProductId2 String?
   pspProductId3 String?
+  pspProductId4 String?
+  pspProductId5 String?
   sort         Int        @default(0)
   stockKeys    StockKey[]
   orders       Order[]

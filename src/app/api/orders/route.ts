@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const planId = Number(body?.planId);
   const method = String(body?.method ?? "").toUpperCase();
   const couponCode = String(body?.couponCode ?? "").trim().toUpperCase();
-  const pspServer = body?.server === 2 ? 2 : body?.server === 3 ? 3 : 1;
+  const pspServer = [2, 3, 4, 5].includes(Number(body?.server)) ? Number(body?.server) : 1;
 
   const plan = await db.plan.findUnique({
     where: { id: planId },

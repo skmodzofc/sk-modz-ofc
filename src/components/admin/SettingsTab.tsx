@@ -61,7 +61,7 @@ export default function SettingsTab() {
   }, [s]);
   const [pspMsg, setPspMsg] = useState("");
   const [pspBals, setPspBals] = useState<Record<number, number | null>>({});
-  const refreshBal = async (srv?: 1 | 2 | 3) => {
+  const refreshBal = async (srv?: 1 | 2 | 3 | 4 | 5) => {
     try {
       if (!srv) {
         const d = await api<{ balances: Record<number, number | null> }>("/api/admin/settings", { method: "POST", body: { all: true } });
@@ -227,15 +227,17 @@ export default function SettingsTab() {
         </div>
       </div>
 
-      {[1, 2, 3].map((srv) => {
-        const p = srv === 1 ? "psp" : srv === 2 ? "psp2" : "psp3";
+      {[1, 2, 3, 4, 5].map((srv) => {
+        const p = srv === 1 ? "psp" : `psp${srv}`;
+        const srvTitle = srv === 4 ? "Delta mod" : srv === 5 ? "Rox mods" : `PSP Licence Server ${srv}`;
+        const srvSub = srv === 4 ? "Delta mod" : srv === 5 ? "Rox mods" : `PSP server ${srv}`;
         const bal = pspBals[srv];
         return (
           <div key={srv} className={cardCls}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 font-extrabold">
                 <KeyRound className="h-5 w-5 text-magenta" />
-                PSP Licence Server {srv}
+                {srvTitle}
               </h3>
               <div className="flex items-center gap-2">
                 <input
@@ -245,15 +247,15 @@ export default function SettingsTab() {
                     const val = e.target.checked ? "true" : "false";
                     set(`${p}_enabled`, val);
                     await api("/api/admin/settings", { method: "PUT", body: { settings: { [`${p}_enabled`]: val } } }).catch(() => {});
-                    if (val === "true") void refreshBal(srv as 1 | 2 | 3);
+                    if (val === "true") void refreshBal(srv as 1 | 2 | 3 | 4 | 5);
                   }}
                   className="h-4 w-4 accent-fuchsia-600"
-                  title={`Enable PSP Server ${srv}`}
+                  title={`Enable ${srv === 4 ? 'Delta mod' : srv === 5 ? 'Rox mods' : `PSP Server ${srv}`}`}
                 />
                 {s[`${p}_enabled`] === "true" ? (
                   <button
                     type="button"
-                    onClick={() => void refreshBal(srv as 1 | 2 | 3)}
+                    onClick={() => void refreshBal(srv as 1 | 2 | 3 | 4 | 5)}
                     className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-700 hover:brightness-95"
                     title="Tap to refresh balance"
                   >
@@ -267,7 +269,7 @@ export default function SettingsTab() {
               </div>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              The two API links + key from your PSP panel #{srv}. Plans set to “PSP server {srv}” generate keys live from here.
+              The two API links + key from your PSP panel #{srv}. Plans set to “{srvSub}” generate keys live from here.
             </p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <div>
@@ -280,7 +282,7 @@ export default function SettingsTab() {
               </div>
               <div className="sm:col-span-2">
                 <label className={labelCls}>API KEY / TOKEN</label>
-                <SecretInput value={s[`${p}_api_key`] ?? ""} onChange={(v) => set(`${p}_api_key`, v)} placeholder={`Paste PSP Server ${srv} API key`} />
+                <SecretInput value={s[`${p}_api_key`] ?? ""} onChange={(v) => set(`${p}_api_key`, v)} placeholder={`Paste ${srv === 4 ? 'Delta mod' : srv === 5 ? 'Rox mods' : `PSP Server ${srv}`} API key`} />
               </div>
             </div>
           </div>

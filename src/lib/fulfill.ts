@@ -28,32 +28,29 @@ export async function fulfillOrder(orderId: number): Promise<FulfillResult> {
   let key: string | null = null;
 
   const hasAnyPsp =
-    order.plan.delivery === "PSP" ||
-    order.plan.delivery === "PSP2" ||
-    order.plan.delivery === "PSP3" ||
-    Boolean(order.plan.pspProductId || (order.plan as any).pspProductId2 || (order.plan as any).pspProductId3);
+    order.plan.delivery === "PSP" || order.plan.delivery === "PSP2" || order.plan.delivery === "PSP3" || order.plan.delivery === "PSP4" || order.plan.delivery === "PSP5" ||
+    Boolean(order.plan.pspProductId || (order.plan as any).pspProductId2 || (order.plan as any).pspProductId3 || (order.plan as any).pspProductId4 || (order.plan as any).pspProductId5);
 
   if (hasAnyPsp && order.plan.delivery !== "TEMPMAIL") {
-    const srv: 1 | 2 | 3 =
-      order.plan.delivery === "PSP2"
-        ? 2
-        : order.plan.delivery === "PSP3"
-          ? 3
+    const srv: 1 | 2 | 3 | 4 | 5 =
+      order.plan.delivery === "PSP4" ? 4 : order.plan.delivery === "PSP5" ? 5 : order.plan.delivery === "PSP2" ? 2 : order.plan.delivery === "PSP3" ? 3
           : (order as any).pspServer === 2
             ? 2
             : (order as any).pspServer === 3
               ? 3
               : (order.plan.pspProductId ? 1 : (order.plan as any).pspProductId2 ? 2 : (order.plan as any).pspProductId3 ? 3 : 1);
-    const pidMap: Record<1 | 2 | 3, string | null | undefined> = {
+    const pidMap: Record<1 | 2 | 3 | 4 | 5, string | null | undefined> = {
       1: order.plan.pspProductId,
       2: (order.plan as any).pspProductId2,
       3: (order.plan as any).pspProductId3,
+      4: (order.plan as any).pspProductId4,
+      5: (order.plan as any).pspProductId5,
     };
-    const tryOrder: (1 | 2 | 3)[] = [srv, ...(([1, 2, 3] as const).filter((x) => x !== srv))];
+    const tryOrder: (1 | 2 | 3 | 4 | 5)[] = [srv, ...(([1, 2, 3, 4, 5] as const).filter((x) => x !== srv))];
     const candidates = tryOrder.filter((s) => Boolean(pidMap[s]));
     if (!candidates.length) return { ok: false, error: `This plan is not linked to Server ${srv}.` };
     let lastErr: { ok: false; error: string } = { ok: false, error: "Key generation failed." };
-    let usedSrv: 1 | 2 | 3 = srv;
+    let usedSrv: 1 | 2 | 3 | 4 | 5 = srv;
     for (const s of candidates) {
       const gen = await pspGenerateKey(String(pidMap[s]), s);
       if (gen.ok) {

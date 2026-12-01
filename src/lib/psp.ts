@@ -28,10 +28,10 @@ function extractKey(obj: unknown): string | null {
 
 export async function pspGenerateKey(
   pspProductId: string,
-  server: 1 | 2 | 3 = 1
+  server: 1 | 2 | 3 | 4 | 5 = 1
 ): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
   const cfg = await getConfig();
-  const p = server === 1 ? "psp" : server === 2 ? "psp2" : "psp3";
+  const p = server === 1 ? "psp" : `psp${server}`;
   const genUrl = (cfg[`${p}_generate_url`] || "").trim();
   const apiKey = (cfg[`${p}_api_key`] || "").trim();
   if (!pspReady(cfg, server) || !genUrl || !apiKey) {
@@ -71,9 +71,9 @@ export async function pspGenerateKey(
   }
 }
 
-export async function pspBalance(server: 1 | 2 | 3 = 1): Promise<number | null> {
+export async function pspBalance(server: 1 | 2 | 3 | 4 | 5 = 1): Promise<number | null> {
   const cfg = await getConfig();
-  const p = server === 1 ? "psp" : server === 2 ? "psp2" : "psp3";
+  const p = server === 1 ? "psp" : `psp${server}`;
   const balUrl = (cfg[`${p}_balance_url`] || "").trim();
   const apiKey = (cfg[`${p}_api_key`] || "").trim();
   if (cfg[`${p}_enabled`] !== "true" || !balUrl || !apiKey) return null;

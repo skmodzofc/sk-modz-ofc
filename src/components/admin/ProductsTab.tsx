@@ -426,6 +426,8 @@ function ProductEditor({
                     <option value="PSP">PSP server 1</option>
                     <option value="PSP2">PSP server 2</option>
                     <option value="PSP3">PSP server 3</option>
+                    <option value="PSP4">Delta mod (PSP4)</option>
+                    <option value="PSP5">Rox mods (PSP5)</option>
                     <option value="TEMPMAIL">Temp Mail</option>
                   </select>
                 </div>
@@ -479,6 +481,14 @@ function ProductEditor({
                       onChange={(e) => { const v = e.target.value || null; setPlan(i, { pspProductId3: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP3" } : {}) }); }}
                       placeholder="ID 3"
                     />
+                  </div>
+                  <div>
+                    <label className={labelCls}>DELTA MOD ID</label>
+                    <input className={inputCls} value={(p as any).pspProductId4 ?? ""} onChange={(e) => { const v = e.target.value || null; setPlan(i, { ...(p as any), pspProductId4: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP4" } : {}) } as any); }} placeholder="Delta ID" />
+                  </div>
+                  <div>
+                    <label className={labelCls}>ROX MODS ID</label>
+                    <input className={inputCls} value={(p as any).pspProductId5 ?? ""} onChange={(e) => { const v = e.target.value || null; setPlan(i, { ...(p as any), pspProductId5: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP5" } : {}) } as any); }} placeholder="Rox ID" />
                   </div>
                 </div>
 

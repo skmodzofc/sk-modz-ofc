@@ -102,8 +102,8 @@ export async function POST(req: Request) {
   if ("error" in gate) return gate.error;
   const body = await req.json().catch(() => ({}));
   if (body?.all) {
-    const [b1, b2, b3] = await Promise.all([pspBalance(1), pspBalance(2), pspBalance(3)]);
-    return NextResponse.json({ balances: { 1: b1, 2: b2, 3: b3 } });
+    const [b1, b2, b3, b4, b5] = await Promise.all([pspBalance(1), pspBalance(2), pspBalance(3), pspBalance(4), pspBalance(5)]);
+    return NextResponse.json({ balances: { 1: b1, 2: b2, 3: b3, 4: b4, 5: b5 } });
   }
   const srv = body?.server === 2 ? 2 : body?.server === 3 ? 3 : 1;
   const balance = await pspBalance(srv);
