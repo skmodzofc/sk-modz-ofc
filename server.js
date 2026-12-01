@@ -1,0 +1,60 @@
+import { spawn, spawnSync } from "child_process";
+import fs from "fs";
+import path from "path";
+
+if (fs.existsSync(".env")) {
+  for (const line of fs.readFileSync(".env", "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) {
+      process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
+    }
+  }
+}
+
+if (!fs.existsSync(".zb_prisma_ok")) {
+  spawnSync("/usr/local/bin/node", ["node_modules/@prisma/engines/scripts/postinstall.js"], { stdio: "inherit" });
+  const r = spawnSync("/usr/local/bin/node", ["node_modules/prisma/build/index.js", "generate"], { stdio: "inherit" });
+  if (r.status === 0) fs.writeFileSync(".zb_prisma_ok", "1");
+}
+
+const found = new Set();
+function scanDir(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, ent.name);
+    if (ent.isDirectory()) scanDir(p);
+    else if (ent.name.endsWith(".js")) {
+      const txt = fs.readFileSync(p, "utf8");
+      for (const m of txt.matchAll(/@prisma\/client-[a-z0-9]+/g)) found.add(m[0]);
+    }
+  }
+}
+scanDir(".next/server");
+for (const mod of found) {
+  const dir = path.join("node_modules", mod);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: mod, main: "index.js" }));
+    fs.writeFileSync(path.join(dir, "index.js"), 'module.exports = require("@prisma/client");\n');
+  }
+}
+
+fs.writeFileSync("boot.cjs", `
+const { createServer } = require("http");
+const next = require("next");
+const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
+const app = next({ dev: false, dir: __dirname });
+const handle = app.getRequestHandler();
+app.prepare().then(() => {
+  createServer((req, res) => handle(req, res)).listen(port, "0.0.0.0", () => {
+    console.log("SK_MODZ_LIVE_ON_PORT_" + port);
+  });
+}).catch((e) => { console.error("BOOT_ERR:", e); process.exit(1); });
+`);
+
+const p = spawn("/usr/local/bin/node", ["boot.cjs"], {
+  stdio: ["ignore", "inherit", "inherit"],
+  env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=450", UV_THREADPOOL_SIZE: "2", NEXT_TELEMETRY_DISABLED: "1" },
+});
+setInterval(() => {}, 60000);
+p.on("exit", (c, s) => { console.error("EXIT:", c, s); process.exit(c ?? 1); });
