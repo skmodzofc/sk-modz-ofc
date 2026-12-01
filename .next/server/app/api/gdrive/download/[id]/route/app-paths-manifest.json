@@ -1,0 +1,3 @@
+{
+  "/api/gdrive/download/[id]/route": "app/api/gdrive/download/[id]/route.js"
+}
