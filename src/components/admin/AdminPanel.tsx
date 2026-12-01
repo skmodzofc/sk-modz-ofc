@@ -15,6 +15,7 @@ import {
   FolderOpen,
   Mail,
   UserCog,
+  KeyRound,
 } from "lucide-react";
 import { api, cardCls, fmtDate, STATUS_STYLES } from "./shared";
 import ProductsTab from "./ProductsTab";
@@ -42,6 +43,7 @@ const TABS = [
   { id: "subadmins", label: "Sub-Admins", icon: UserCog },
   { id: "footer", label: "Social Links", icon: Globe },
   { id: "content", label: "Hero Banners", icon: ImageIcon },
+  { id: "panelapi", label: "Panel API", icon: KeyRound },
   { id: "settings", label: "API Settings", icon: SettingsIcon },
 ] as const;
 
@@ -259,7 +261,8 @@ export default function AdminPanel({
         {tab === "subadmins" && (isOwner) && <SubAdminsTab />}
         {tab === "footer" && (isOwner || adminPerms.includes("footer")) && <FooterTab />}
         {tab === "content" && (isOwner || adminPerms.includes("content")) && <ContentTab />}
-        {tab === "settings" && (isOwner || adminPerms.includes("settings")) && <SettingsTab />}
+        {tab === "panelapi" && (isOwner || adminPerms.includes("settings") || adminPerms.includes("panelapi")) && <SettingsTab mode="panelapi" />}
+        {tab === "settings" && (isOwner || adminPerms.includes("settings")) && <SettingsTab mode="general" />}
       </div>
     </main>
   );

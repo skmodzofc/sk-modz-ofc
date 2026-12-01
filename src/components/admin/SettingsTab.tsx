@@ -35,7 +35,7 @@ function SecretInput({ value, onChange, placeholder }: { value: string; onChange
   );
 }
 
-export default function SettingsTab() {
+export default function SettingsTab({ mode = "general" }: { mode?: "all" | "panelapi" | "general" }) {
   const [s, setS] = useState<Settings | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,6 +141,8 @@ export default function SettingsTab() {
 
   return (
     <div className="space-y-5">
+      {mode !== "panelapi" && (
+      <>
       <div className={cardCls}>
         <h3 className="flex items-center gap-2 font-extrabold">
           <Globe className="h-5 w-5 text-magenta" />
@@ -226,8 +228,11 @@ export default function SettingsTab() {
           <div className="flex items-end pb-1">{toggle("skypay_enabled", "Gateway enabled")}</div>
         </div>
       </div>
+      </>
+      )}
 
-      {[1, 2, 3, 4, 5].map((srv) => {
+      {(mode === "panelapi" || mode === "all") && (
+      [1, 2, 3, 4, 5].map((srv) => {
         const p = srv === 1 ? "psp" : `psp${srv}`;
         const srvTitle = srv === 4 ? "Delta mod" : srv === 5 ? "Rox mods" : `PSP Licence Server ${srv}`;
         const srvSub = srv === 4 ? "Delta mod" : srv === 5 ? "Rox mods" : `PSP server ${srv}`;
@@ -287,8 +292,11 @@ export default function SettingsTab() {
             </div>
           </div>
         );
-      })}
+      })
+      )}
 
+      {mode !== "panelapi" && (
+      <>
       <div className={cardCls}>
         <h3 className="flex items-center gap-2 font-extrabold">
           <GoogleLogo className="h-5 w-5" />
@@ -407,6 +415,8 @@ export default function SettingsTab() {
         
         {msg && <span className="text-sm font-semibold text-emerald-600">{msg}</span>}
       </div>
-    </div>
+      </>
+      )}
+</div>
   );
 }
