@@ -11,10 +11,10 @@ type PspProd = {
   duration?: string;
   validityDays?: number;
   stock?: string;
-  server?: 1 | 2 | 3;
+  server?: 1 | 2 | 3 | 4 | 5;
 };
 
-function extractList(data: unknown, server: 1 | 2 | 3): PspProd[] {
+function extractList(data: unknown, server: 1 | 2 | 3 | 4 | 5): PspProd[] {
   const rec = data && typeof data === "object" ? (data as Record<string, unknown>) : null;
   const nestedData = rec?.data && typeof rec.data === "object" ? (rec.data as Record<string, unknown>) : null;
   const groups = Array.isArray(nestedData?.groups) ? nestedData.groups : Array.isArray(rec?.groups) ? rec.groups : null;
@@ -86,7 +86,7 @@ function extractList(data: unknown, server: 1 | 2 | 3): PspProd[] {
   return out;
 }
 
-async function fetchCandidates(urls: string[], apiKey: string, server: 1 | 2 | 3) {
+async function fetchCandidates(urls: string[], apiKey: string, server: 1 | 2 | 3 | 4 | 5) {
   for (const url of urls) {
     for (const method of ["GET", "POST"] as const) {
       try {
@@ -110,8 +110,8 @@ async function fetchCandidates(urls: string[], apiKey: string, server: 1 | 2 | 3
   return { list: [] as PspProd[], usedUrl: "" };
 }
 
-async function fetchServerList(server: 1 | 2 | 3, cfg: Record<string, string>, customUrl = "") {
-  const p = server === 1 ? "psp" : server === 2 ? "psp2" : "psp3";
+async function fetchServerList(server: 1 | 2 | 3 | 4 | 5, cfg: Record<string, string>, customUrl = "") {
+  const p = server === 1 ? "psp" : `psp${server}`;
   if (server > 1 && !pspReady(cfg, server)) return { list: [] as PspProd[], usedUrl: "" };
   const apiKey = (cfg[`${p}_api_key`] || "").trim();
   if (!apiKey) return { list: [] as PspProd[], usedUrl: "" };
@@ -156,19 +156,21 @@ export async function GET(req: Request) {
     });
   }
 
-  const [r1, r2, r3, rateRow] = await Promise.all([
+  const [r1, r2, r3, r4, r5, rateRow] = await Promise.all([
     fetchServerList(1, cfg, custom || saved),
     fetchServerList(2, cfg),
     fetchServerList(3, cfg),
+    fetchServerList(4, cfg),
+    fetchServerList(5, cfg),
     db.setting.findUnique({ where: { key: "usd_to_bdt_rate" } }),
   ]);
 
   const usdRate = Number(rateRow?.value) > 0 ? Number(rateRow?.value) : 120;
-  const all = [...r1.list, ...r2.list, ...r3.list];
+  const all = [...r1.list, ...r2.list, ...r3.list, ...r4.list, ...r5.list];
   if (!all.length) {
     return NextResponse.json({
       products: [],
-      byServer: { 1: [], 2: [], 3: [] },
+      byServer: { 1: [], 2: [], 3: [], 4: [], 5: [] },
       savedUrl: custom || saved,
       usdRate,
       error: "PHP সার্ভার থেকে প্রোডাক্ট লিস্ট পাওয়া যায়নি।",
@@ -176,7 +178,7 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({
     products: r1.list.length ? r1.list : all,
-    byServer: { 1: r1.list, 2: r2.list, 3: r3.list },
+    byServer: { 1: r1.list, 2: r2.list, 3: r3.list, 4: r4.list, 5: r5.list },
     usedUrl: r1.usedUrl || r2.usedUrl || r3.usedUrl,
     usdRate,
   });

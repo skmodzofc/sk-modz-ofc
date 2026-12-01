@@ -3,20 +3,20 @@ import { getConfig, pspReady } from "./config";
 const oosCache = new Map<string, number>();
 let catCache: { ts: number; map: Map<string, number> } = { ts: 0, map: new Map() };
 
-export function markPortalOutOfStock(srv: 1 | 2 | 3, pid: string, ttlMs = 5 * 60 * 1000) {
+export function markPortalOutOfStock(srv: 1 | 2 | 3 | 4 | 5, pid: string, ttlMs = 5 * 60 * 1000) {
   oosCache.set(`${srv}:${pid}`, Date.now() + ttlMs);
 }
 
-export function isMarkedOutOfStock(srv: 1 | 2 | 3, pid: string): boolean {
+export function isMarkedOutOfStock(srv: 1 | 2 | 3 | 4 | 5, pid: string): boolean {
   const exp = oosCache.get(`${srv}:${pid}`);
   if (!exp) return false;
   if (Date.now() > exp) { oosCache.delete(`${srv}:${pid}`); return false; }
   return true;
 }
 
-async function fetchOnePortalStock(srv: 1 | 2 | 3, cfg: Record<string, string>, map: Map<string, number>) {
+async function fetchOnePortalStock(srv: 1 | 2 | 3 | 4 | 5, cfg: Record<string, string>, map: Map<string, number>) {
   if (srv > 1 && !pspReady(cfg, srv)) return;
-  const p = srv === 1 ? "psp" : srv === 2 ? "psp2" : "psp3";
+  const p = srv === 1 ? "psp" : `psp${srv}`;
   const apiKey = (cfg[`${p}_api_key`] || "").trim();
   const base = (cfg[`${p}_generate_url`] || cfg[`${p}_balance_url`] || "").trim();
   if (!apiKey || !base) return;
@@ -64,20 +64,24 @@ export async function getPortalStockMap() {
     fetchOnePortalStock(1, cfg, map),
     fetchOnePortalStock(2, cfg, map),
     fetchOnePortalStock(3, cfg, map),
+    fetchOnePortalStock(4, cfg, map),
+    fetchOnePortalStock(5, cfg, map),
   ]);
   catCache = { ts: Date.now(), map };
   return map;
 }
 
 export function isPlanInStockOnPortals(
-  pl: { delivery: string; pspProductId?: string | null; pspProductId2?: string | null; pspProductId3?: string | null },
+  pl: { delivery: string; pspProductId?: string | null; pspProductId2?: string | null; pspProductId3?: string | null; pspProductId4?: string | null; pspProductId5?: string | null },
   cfg: Record<string, string>,
   stockMap: Map<string, number>
 ): boolean {
-  const entries: Array<[1 | 2 | 3, string]> = [];
+  const entries: Array<[1 | 2 | 3 | 4 | 5, string]> = [];
   if (pl.pspProductId) entries.push([1, String(pl.pspProductId)]);
   if (pl.pspProductId2) entries.push([2, String(pl.pspProductId2)]);
   if (pl.pspProductId3) entries.push([3, String(pl.pspProductId3)]);
+  if (pl.pspProductId4) entries.push([4, String(pl.pspProductId4)]);
+  if (pl.pspProductId5) entries.push([5, String(pl.pspProductId5)]);
   if (!entries.length) return false;
 
   return entries.some(([srv, pid]) => {

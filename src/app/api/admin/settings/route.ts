@@ -105,7 +105,7 @@ export async function POST(req: Request) {
     const [b1, b2, b3, b4, b5] = await Promise.all([pspBalance(1), pspBalance(2), pspBalance(3), pspBalance(4), pspBalance(5)]);
     return NextResponse.json({ balances: { 1: b1, 2: b2, 3: b3, 4: b4, 5: b5 } });
   }
-  const srv = body?.server === 2 ? 2 : body?.server === 3 ? 3 : 1;
+  const srv = ([2, 3, 4, 5].includes(Number(body?.server)) ? Number(body.server) : 1) as 1 | 2 | 3 | 4 | 5;
   const balance = await pspBalance(srv);
   return NextResponse.json({ balance, server: srv });
 }
