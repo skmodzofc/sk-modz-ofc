@@ -1,6 +1,6 @@
 "use client";
 
-import { ShoppingCart, FolderOpen } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import type { ProductDTO } from "@/lib/types";
 import { cardPrice } from "@/lib/format";
 
@@ -42,11 +42,9 @@ function Badge({ badge }: { badge: string | null }) {
 export default function ProductCard({
   product,
   onBuy,
-  onSetup,
 }: {
   product: ProductDTO;
   onBuy: (p: ProductDTO) => void;
-  onSetup: (p: ProductDTO) => void;
 }) {
   const isOffline = product.badge === "OFFLINE";
   const price = product.plans.length
@@ -93,14 +91,6 @@ export default function ProductCard({
       >
         <ShoppingCart className="h-3.5 w-3.5" />
         BUY NOW
-      </button>
-
-      <button
-        onClick={() => onSetup(product)}
-        className="mt-1.5 flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 py-2 text-[11px] font-extrabold text-white transition hover:bg-indigo-700 active:scale-[0.98]"
-      >
-        <FolderOpen className="h-3.5 w-3.5" />
-        FILE &amp; SETUP
       </button>
     </article>
   );

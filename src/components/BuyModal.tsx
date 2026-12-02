@@ -27,6 +27,7 @@ import {
   Tag,
 } from "lucide-react";
 import type { PlanDTO, ProductDTO, SessionUser } from "@/lib/types";
+import { SetupDownloadsButton } from "./SetupDownloadsModal";
 import { taka } from "@/lib/format";
 
 export default function BuyModal({
@@ -268,6 +269,7 @@ export default function BuyModal({
               <Link href="/profile" className="btn-gradient rounded-full px-5 py-2.5 text-sm font-bold">
                 View My Keys
               </Link>
+              <SetupDownloadsButton productName={product.name} setupVideoUrl={product.setupVideoUrl} apkFileUrl={product.apkFileUrl} className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-[#0d1829] px-5 py-2.5 text-sm font-bold text-sky-300 shadow transition hover:bg-[#132238]" />
               <button
                 onClick={onClose}
                 className="rounded-full border border-line px-5 py-2.5 text-sm font-bold hover:border-magenta"

@@ -10,6 +10,7 @@ import MobileNav from "@/components/MobileNav";
 import LoginPrompt from "@/components/LoginPrompt";
 import CopyKey from "@/components/CopyKey";
 import AvatarPicker from "@/components/AvatarPicker";
+import { SetupDownloadsButton } from "@/components/SetupDownloadsModal";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,8 @@ export default async function ProfilePage({
   const orderIds = keys.map((k: any) => k.orderId).filter((x: any) => typeof x === "number");
   const ordRows = orderIds.length ? await db.order.findMany({ where: { id: { in: orderIds } }, select: { id: true, pspServer: true } }) : [];
   const srvMap = new Map(ordRows.map((o: any) => [o.id, o.pspServer]));
+  const prodRows = await db.product.findMany({ select: { name: true, setupVideoUrl: true, apkFileUrl: true } });
+  const prodMap = new Map(prodRows.map((p: any) => [p.name, p]));
 
   return (
     <>
@@ -127,7 +130,10 @@ export default async function ProfilePage({
                   <span className="min-w-0 flex-1 break-all rounded-xl border-2 border-dashed border-line bg-lav-soft px-3.5 py-2.5 font-mono text-sm font-bold">
                     {k.keyValue}
                   </span>
-                  <CopyKey value={k.keyValue} />
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                <CopyKey value={k.keyValue} />
+                <SetupDownloadsButton productName={k.productName} setupVideoUrl={prodMap.get(k.productName)?.setupVideoUrl} apkFileUrl={prodMap.get(k.productName)?.apkFileUrl} />
+              </div>
                   {/^SK[A-F0-9]{14}$/.test(String(k.keyValue).trim()) && (
                     <Link
                       href={`/temp-mail?id=${String(k.keyValue).trim()}`}
