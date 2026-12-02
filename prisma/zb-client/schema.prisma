@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int          @id @default(autoincrement())
+  name          String
+  email         String       @unique
+  passwordHash  String?
+  googleId      String?      @unique
+  gender        String?
+  avatarUrl     String?
+  role          String       @default("USER") // USER | ADMIN
+  adminPerms    String[]     @default([])
+  walletBalance Int          @default(0)
+  createdAt     DateTime     @default(now())
+  orders        Order[]
+  licenseKeys   LicenseKey[]
+  walletTxs     WalletTx[]
+}
+
+model Product {
+  id            Int     @id @default(autoincrement())
+  name          String
+  category      String // root | android-ios | non-root | pc | ios | gbox | ff-guild
+  image         String
+  badge         String? // ONLINE | OFFLINE | ONLINE_BLUE | IOS | null
+  sort          Int     @default(0)
+  active        Boolean @default(true)
+  supportsReset Boolean @default(false)
+  videoUrl      String?
+  fileUrl       String?
+  setupVideoUrl String?
+  apkFileUrl    String?
+  plans         Plan[]
+}
+
+model Plan {
+  id            Int        @id @default(autoincrement())
+  productId     Int
+  product       Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  label         String
+  price         Int
+  available     Boolean    @default(true)
+  delivery      String     @default("STOCK") // STOCK | PSP
+  pspProductId  String?
+  pspProductId2 String?
+  pspProductId3 String?
+  pspProductId4 String?
+  pspProductId5 String?
+  sort          Int        @default(0)
+  stockKeys     StockKey[]
+  orders        Order[]
+}
+
+model StockKey {
+  id        Int      @id @default(autoincrement())
+  planId    Int
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  value     String
+  status    String   @default("AVAILABLE") // AVAILABLE | SOLD
+  orderId   Int?
+  createdAt DateTime @default(now())
+}
+
+model Order {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId      Int?
+  plan        Plan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
+  productName String
+  planLabel   String
+  amount      Int
+  method      String // WALLET | GATEWAY
+  status      String   @default("PENDING") // PENDING | PAID | DELIVERED | FAILED
+  licenseKey  String?
+  gatewayRef  String?
+  pspServer   Int      @default(1)
+  createdAt   DateTime @default(now())
+}
+
+model LicenseKey {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId     Int      @unique
+  productName String
+  planLabel   String
+  keyValue    String
+  createdAt   DateTime @default(now())
+}
+
+model WalletTx {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // DEPOSIT | EXPENSE
+  amount    Int
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model Tutorial {
+  id          Int    @id @default(autoincrement())
+  name        String
+  description String
+  image       String
+  videoUrl    String @default("")
+  downloads   String @default("[]") // JSON: [{label, url}]
+  sort        Int    @default(0)
+}
+
+model TopBuyer {
+  id     Int    @id @default(autoincrement())
+  name   String
+  orders Int
+  spent  Int
+  sort   Int    @default(0)
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model KeyReset {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  keyValue  String
+  userId    Int?
+  createdAt DateTime @default(now())
+}
+
+model PaymentIntent {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  kind       String // DEPOSIT (purchase payments live on Order)
+  amount     Int
+  status     String   @default("PENDING") // PENDING | PAID | FAILED
+  gatewayRef String?
+  createdAt  DateTime @default(now())
+}
+
+model Coupon {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  type      String   @default("PERCENT")
+  value     Int
+  maxUses   Int      @default(0)
+  usedCount Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model BannedEmail {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+model TempMailBackup {
+  id        Int      @id @default(autoincrement())
+  address   String   @unique
+  token     String
+  sitesJson String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
