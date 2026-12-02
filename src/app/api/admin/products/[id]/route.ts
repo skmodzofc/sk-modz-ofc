@@ -55,12 +55,12 @@ export async function PUT(
       label: String(p.label ?? ""),
       price: Number(p.price) || 0,
       available: !!p.available,
-      delivery: ["PSP", "PSP2", "PSP3", "TEMPMAIL"].includes(p.delivery) ? p.delivery : "STOCK",
+      delivery: ["PSP", "PSP2", "PSP3", "PSP4", "PSP5", "TEMPMAIL"].includes(p.delivery) ? p.delivery : "STOCK",
       pspProductId: p.pspProductId || null,
       pspProductId2: p.pspProductId2 || null,
       pspProductId3: p.pspProductId3 || null,
-          pspProductId4: pl.pspProductId4 ? String(pl.pspProductId4).trim() : null,
-          pspProductId5: pl.pspProductId5 ? String(pl.pspProductId5).trim() : null,
+          pspProductId4: p.pspProductId4 ? String(p.pspProductId4).trim() : null,
+          pspProductId5: p.pspProductId5 ? String(p.pspProductId5).trim() : null,
       sort,
     };
     if (p.id) {

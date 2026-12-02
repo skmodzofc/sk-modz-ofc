@@ -90,6 +90,7 @@ function ProductEditor({
   }, [usdRate, pspItems, localPsp, product.id]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [savedPulse, setSavedPulse] = useState(false);
   const [focusPlanIdx, setFocusPlanIdx] = useState<number | null>(null);
   const [showGroups, setShowGroups] = useState(false);
   const [groupQ, setGroupQ] = useState("");
@@ -112,6 +113,8 @@ function ProductEditor({
       try {
         await api(`/api/admin/products/${form.id}`, { method: "PUT", body: form });
         setMsg("Auto-saved ✔");
+        setSavedPulse(true);
+        setTimeout(() => setSavedPulse(false), 1800);
       } catch (e) {
         setMsg(e instanceof Error ? e.message : "Save failed");
       }
@@ -517,6 +520,12 @@ function ProductEditor({
                     <label className={labelCls}>ROX MODS ID</label>
                     <input className={inputCls} value={(p as any).pspProductId5 ?? ""} onChange={(e) => { const v = e.target.value || null; setPlan(i, { ...(p as any), pspProductId5: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP5" } : {}) } as any); }} id={`plan-pid-${form.id}-${i}-5`} placeholder="Rox ID" />
                   </div>
+                  {savedPulse && (
+                    <div className="col-span-full flex items-center gap-1.5 text-xs font-extrabold text-emerald-600 animate-pulse">
+                      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[10px] text-white">✓</span>
+                      Saved & Verified
+                    </div>
+                  )}
                 </div>
 
                 <div className="col-span-full flex items-center justify-between pt-1">
