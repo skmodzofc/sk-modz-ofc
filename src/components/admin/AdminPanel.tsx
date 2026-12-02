@@ -16,6 +16,7 @@ import {
   Mail,
   UserCog,
   KeyRound,
+  HardDrive,
 } from "lucide-react";
 import { api, cardCls, fmtDate, STATUS_STYLES } from "./shared";
 import ProductsTab from "./ProductsTab";
@@ -27,6 +28,7 @@ import SettingsTab from "./SettingsTab";
 import CouponsTab from "./CouponsTab";
 import FooterTab from "./FooterTab";
 import FileSetupTab from "./FileSetupTab";
+import ApkStoreTab from "./ApkStoreTab";
 import TempMailClient from "./TempMailClient";
 import SubAdminsTab from "./SubAdminsTab";
 import NeonUsageCard from "./NeonUsageCard";
@@ -35,6 +37,7 @@ const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "products", label: "Marketplace", icon: ShoppingBag },
   { id: "filesetup", label: "File & Setup", icon: FolderOpen },
+  { id: "apkstore", label: "APK Store", icon: HardDrive },
   { id: "tempmail", label: "Temp Mail", icon: Mail },
   { id: "stock", label: "Stock Dashboard", icon: BarChart2 },
   { id: "orders", label: "Sales & Logs", icon: LayoutGrid },
@@ -253,6 +256,7 @@ export default function AdminPanel({
         {tab === "overview" && (isOwner || adminPerms.includes("overview")) && <OverviewTab />}
         {tab === "products" && (isOwner || adminPerms.includes("products")) && <ProductsTab />}
         {tab === "filesetup" && (isOwner || adminPerms.includes("filesetup")) && <FileSetupTab />}
+        {tab === "apkstore" && (isOwner || adminPerms.includes("filesetup") || adminPerms.includes("products")) && <ApkStoreTab />}
         {tab === "tempmail" && (isOwner || adminPerms.includes("tempmail")) && <TempMailClient />}
         {tab === "stock" && (isOwner || adminPerms.includes("stock")) && <StockTab />}
         {tab === "orders" && (isOwner || adminPerms.includes("orders")) && <OrdersTab />}
