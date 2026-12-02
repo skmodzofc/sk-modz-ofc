@@ -72,6 +72,12 @@ export default function ApkStoreTab() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [uploadProg, setUploadProg] = useState<{
+    id: number;
+    pct: number;
+    label: string;
+    eta: string;
+  } | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [deletingAll, setDeletingAll] = useState(false);
   const [links, setLinks] = useState<Record<number, { video: string; apk: string }>>({});
@@ -142,37 +148,84 @@ export default function ApkStoreTab() {
     }
   };
 
+  const uploadSingleWithProgress = (
+    prod: ProductItem,
+    file: File,
+    idx: number,
+    totalCount: number
+  ) =>
+    new Promise<string>((resolve, reject) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("target", "gdrive");
+      fd.append("productName", prod.name);
+
+      const xhr = new XMLHttpRequest();
+      const startedAt = Date.now();
+      xhr.open("POST", "/api/admin/upload");
+
+      xhr.upload.onprogress = (ev) => {
+        if (!ev.lengthComputable) return;
+        const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+        const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);
+        const bps = ev.loaded / elapsedSec;
+        const speedStr =
+          bps >= 1024 * 1024
+            ? `${(bps / (1024 * 1024)).toFixed(1)} MB/s`
+            : `${Math.max(1, Math.round(bps / 1024))} KB/s`;
+        const remSec = bps > 0 ? Math.ceil((ev.total - ev.loaded) / bps) : 0;
+        const eta =
+          pct >= 98
+            ? "Saving to Drive..."
+            : remSec > 60
+              ? `~${Math.ceil(remSec / 60)}m left · ${speedStr}`
+              : `~${Math.max(1, remSec)}s left · ${speedStr}`;
+        setUploadProg({
+          id: prod.id,
+          pct,
+          label: `(${idx + 1}/${totalCount}) ${file.name} · ${fmtMB(ev.loaded)} / ${fmtMB(ev.total)}`,
+          eta,
+        });
+      };
+
+      xhr.onload = () => {
+        let d: { url?: string; error?: string } = {};
+        try {
+          d = JSON.parse(xhr.responseText || "{}");
+        } catch {}
+        if (xhr.status >= 200 && xhr.status < 300 && d.url) {
+          resolve(d.url);
+        } else {
+          reject(new Error(d.error || `Upload failed: ${file.name}`));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error(`Network error uploading ${file.name}`));
+      xhr.send(fd);
+    });
+
   const uploadToDrive = async (prod: ProductItem, fileList: FileList) => {
     const selected = Array.from(fileList);
     if (selected.length === 0) return;
     setUploadingId(prod.id);
     setMsgs((m) => ({
       ...m,
-      [prod.id]: `Uploading ${selected.length} file${selected.length > 1 ? "s" : ""} to Google Drive...`,
+      [prod.id]: `Starting upload (${selected.length} file${selected.length > 1 ? "s" : ""})...`,
     }));
 
     try {
       const uploadedUrls: string[] = [];
-      for (let i = 0; i < selected.length; i += 3) {
-        const chunk = selected.slice(i, i + 3);
-        const results = await Promise.all(
-          chunk.map(async (file) => {
-            const fd = new FormData();
-            fd.append("file", file);
-            fd.append("target", "gdrive");
-            fd.append("productName", prod.name);
-            const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-            const d = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(d.error || `Upload failed: ${file.name}`);
-            return d.url as string;
-          })
-        );
-        uploadedUrls.push(...results);
-        setMsgs((m) => ({
-          ...m,
-          [prod.id]: `Uploaded ${Math.min(i + chunk.length, selected.length)}/${selected.length} to Drive...`,
-        }));
+      for (let i = 0; i < selected.length; i++) {
+        const url = await uploadSingleWithProgress(prod, selected[i], i, selected.length);
+        uploadedUrls.push(url);
       }
+
+      setUploadProg({
+        id: prod.id,
+        pct: 100,
+        label: `All ${uploadedUrls.length} file${uploadedUrls.length > 1 ? "s" : ""} uploaded!`,
+        eta: "Done ✔",
+      });
 
       const primaryUrl = uploadedUrls[0] || prod.apkFileUrl || "";
       if (primaryUrl) {
@@ -196,6 +249,7 @@ export default function ApkStoreTab() {
       setMsgs((m) => ({ ...m, [prod.id]: e instanceof Error ? e.message : "Upload failed" }));
     } finally {
       setUploadingId(null);
+      setTimeout(() => setUploadProg(null), 1500);
     }
   };
 
@@ -515,24 +569,41 @@ export default function ApkStoreTab() {
                     </div>
                   </div>
 
-                  {/* Per-product Drive files */}
+                  {/* Live Upload Progress Bar */}
+                  {uploadProg && uploadProg.id === prod.id && (
+                    <div className="space-y-1.5 rounded-2xl border border-magenta/30 bg-lav-soft/70 p-3">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+                        <span className="truncate text-ink">{uploadProg.label}</span>
+                        <span className="shrink-0 text-magenta">{uploadProg.pct}%</span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-line">
+                        <div
+                          className="btn-gradient h-full rounded-full transition-all duration-200"
+                          style={{ width: `${Math.max(4, uploadProg.pct)}%` }}
+                        />
+                      </div>
+                      <p className="text-right text-[10px] font-bold text-muted">{uploadProg.eta}</p>
+                    </div>
+                  )}
+
+                  {/* Per-product Drive files (Clean Light Theme) */}
                   {prodFiles.length > 0 && (
-                    <div className="space-y-1.5 rounded-2xl border border-sky-400/20 bg-[#0d1829] p-2.5 text-white">
+                    <div className="space-y-1.5 rounded-2xl border border-line bg-white p-2.5">
                       {prodFiles.map((f) => (
                         <div
                           key={f.id || f.name}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-sky-400/15 bg-[#132238] px-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-line/80 bg-lav-soft/55 px-3 py-2 text-xs"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="truncate font-extrabold text-sky-300">{f.name}</p>
-                            <p className="text-[10px] font-semibold text-slate-400">
-                              {fmtMB(f.size)} · Google Drive
+                            <p className="truncate font-extrabold text-ink">{f.name}</p>
+                            <p className="text-[10px] font-semibold text-muted">
+                              {fmtMB(f.size)} · <span className="text-emerald-600">Google Drive</span>
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => void deleteFile(f)}
-                            className="rounded-lg border border-rose-500/35 bg-rose-500/15 p-1.5 text-rose-400 transition hover:bg-rose-500/30"
+                            className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 transition hover:bg-rose-100"
                             title="Delete file"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
