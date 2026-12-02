@@ -112,6 +112,7 @@ export default function BuyModal({
         return (pl as any).hasSrv5 || pl.delivery === "PSP5";
       })
     : product.plans;
+  const isProdOffline = product.badge === "OFFLINE";
   const balance = user?.walletBalance ?? 0;
   const couponEligible = plan ? isPlanCouponEligible(plan.label) : false;
   const finalAmount = couponEligible && appliedCoupon ? appliedCoupon.finalPrice : (plan?.price ?? 0);
@@ -229,7 +230,14 @@ export default function BuyModal({
             alt={product.name}
             className="h-12 w-12 rounded-xl object-cover"
           />
-          <h3 className="font-extrabold leading-tight">{product.name}</h3>
+          <div>
+            <h3 className="font-extrabold leading-tight">{product.name}</h3>
+            {isProdOffline && (
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-600">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> OFFLINE
+              </span>
+            )}
+          </div>
         </div>
 
         {successKey && plan && (
@@ -313,8 +321,8 @@ export default function BuyModal({
             {visiblePlans.map((p) => (
                 <button
                   key={p.id}
-                  disabled={!p.available}
-                  onClick={() => pickPlan(p)}
+                  disabled={!p.available || isProdOffline}
+                  onClick={() => !isProdOffline && pickPlan(p)}
                   className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left ${
                     p.available
                       ? "border-line bg-white hover:border-magenta"

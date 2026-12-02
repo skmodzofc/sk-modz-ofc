@@ -48,6 +48,7 @@ export default function ProductCard({
   onBuy: (p: ProductDTO) => void;
   onSetup: (p: ProductDTO) => void;
 }) {
+  const isOffline = product.badge === "OFFLINE";
   const price = product.plans.length
     ? Math.min(...product.plans.map((p) => p.price))
     : 0;
@@ -87,7 +88,8 @@ export default function ProductCard({
       </div>
 
       <button
-        onClick={() => onBuy(product)}
+          disabled={isOffline}
+          onClick={() => !isOffline && onBuy(product)}
         className="btn-solid mt-2 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-extrabold"
       >
         <ShoppingCart className="h-3.5 w-3.5" />

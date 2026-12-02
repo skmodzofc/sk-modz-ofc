@@ -37,6 +37,8 @@ export async function POST(req: Request) {
     where: { id: planId },
     include: { product: true },
   });
+  if (plan?.product?.badge === "OFFLINE")
+    return NextResponse.json({ error: "This product is currently offline." }, { status: 400 });
   if (!plan || !plan.available || !plan.product.active)
     return NextResponse.json(
       { error: "This plan is not available." },
