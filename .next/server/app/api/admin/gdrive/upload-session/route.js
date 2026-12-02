@@ -1,0 +1,10 @@
+var R=require("../../../../../chunks/[turbopack]_runtime.js")("server/app/api/admin/gdrive/upload-session/route.js")
+R.c("server/chunks/[root-of-the-server]__10f2erh7ubu_8._.js")
+R.c("server/chunks/_049a7hpktmxly._.js")
+R.c("server/chunks/src_lib_gdrive_ts_0epjjttqjj3vb._.js")
+R.c("server/chunks/node_modules_next_1_14bcs2pb4w8._.js")
+R.c("server/chunks/[root-of-the-server]__0jbtwdzw7x7ja._.js")
+R.c("server/chunks/_1dr54olzvf2x1._.js")
+R.c("server/chunks/1oeh_server_app_api_admin_gdrive_upload-session_route_actions_0d69lx4fjl30y.js")
+R.m(29887)
+module.exports=R.m(29887).exports

@@ -10,6 +10,7 @@
   "/api/admin/gdrive/auth/route": "app/api/admin/gdrive/auth/route.js",
   "/api/admin/gdrive/callback/route": "app/api/admin/gdrive/callback/route.js",
   "/api/admin/gdrive/status/route": "app/api/admin/gdrive/status/route.js",
+  "/api/admin/gdrive/upload-session/route": "app/api/admin/gdrive/upload-session/route.js",
   "/api/admin/orders/[id]/fulfill/route": "app/api/admin/orders/[id]/fulfill/route.js",
   "/api/admin/orders/route": "app/api/admin/orders/route.js",
   "/api/admin/overview/route": "app/api/admin/overview/route.js",

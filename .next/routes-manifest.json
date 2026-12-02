@@ -168,6 +168,12 @@
       "namedRegex": "^/api/admin/gdrive/status(?:/)?$"
     },
     {
+      "page": "/api/admin/gdrive/upload-session",
+      "regex": "^/api/admin/gdrive/upload\\-session(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/admin/gdrive/upload\\-session(?:/)?$"
+    },
+    {
       "page": "/api/admin/orders",
       "regex": "^/api/admin/orders(?:/)?$",
       "routeKeys": {},

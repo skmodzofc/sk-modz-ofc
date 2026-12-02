@@ -148,7 +148,7 @@ export default function ApkStoreTab() {
     }
   };
 
-  const uploadSingleWithProgress = (
+  const uploadViaServer = (
     prod: ProductItem,
     file: File,
     idx: number,
@@ -176,7 +176,7 @@ export default function ApkStoreTab() {
         const remSec = bps > 0 ? Math.ceil((ev.total - ev.loaded) / bps) : 0;
         const eta =
           pct >= 98
-            ? "Saving to Drive..."
+            ? "Finishing..."
             : remSec > 60
               ? `~${Math.ceil(remSec / 60)}m left · ${speedStr}`
               : `~${Math.max(1, remSec)}s left · ${speedStr}`;
@@ -193,16 +193,89 @@ export default function ApkStoreTab() {
         try {
           d = JSON.parse(xhr.responseText || "{}");
         } catch {}
-        if (xhr.status >= 200 && xhr.status < 300 && d.url) {
-          resolve(d.url);
-        } else {
-          reject(new Error(d.error || `Upload failed: ${file.name}`));
-        }
+        if (xhr.status >= 200 && xhr.status < 300 && d.url) resolve(d.url);
+        else reject(new Error(d.error || `Upload failed: ${file.name}`));
       };
-
       xhr.onerror = () => reject(new Error(`Network error uploading ${file.name}`));
       xhr.send(fd);
     });
+
+  const uploadSingleWithProgress = async (
+    prod: ProductItem,
+    file: File,
+    idx: number,
+    totalCount: number
+  ): Promise<string> => {
+    try {
+      const mimeType = file.name.toLowerCase().endsWith(".apk")
+        ? "application/vnd.android.package-archive"
+        : file.type || "application/octet-stream";
+
+      const sessRes = await fetch("/api/admin/gdrive/upload-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productName: prod.name,
+          fileName: file.name,
+          mimeType,
+          size: file.size,
+        }),
+      });
+      const sess = await sessRes.json().catch(() => ({}));
+      if (!sessRes.ok || !sess.sessionUri) {
+        return await uploadViaServer(prod, file, idx, totalCount);
+      }
+
+      return await new Promise<string>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const startedAt = Date.now();
+        xhr.open("PUT", sess.sessionUri);
+        xhr.setRequestHeader("Content-Type", mimeType);
+
+        xhr.upload.onprogress = (ev) => {
+          if (!ev.lengthComputable) return;
+          const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+          const elapsedSec = Math.max(0.15, (Date.now() - startedAt) / 1000);
+          const bps = ev.loaded / elapsedSec;
+          const speedStr =
+            bps >= 1024 * 1024
+              ? `${(bps / (1024 * 1024)).toFixed(1)} MB/s`
+              : `${Math.max(1, Math.round(bps / 1024))} KB/s`;
+          const remSec = bps > 0 ? Math.ceil((ev.total - ev.loaded) / bps) : 0;
+          const eta =
+            pct >= 98
+              ? "Direct Drive Sync..."
+              : remSec > 60
+                ? `~${Math.ceil(remSec / 60)}m left · ⚡ ${speedStr}`
+                : `~${Math.max(1, remSec)}s left · ⚡ ${speedStr}`;
+          setUploadProg({
+            id: prod.id,
+            pct,
+            label: `(${idx + 1}/${totalCount}) ${file.name} · ${fmtMB(ev.loaded)} / ${fmtMB(ev.total)}`,
+            eta,
+          });
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            const d = JSON.parse(xhr.responseText || "{}");
+            if (d.id) {
+              resolve(`/api/gdrive/download/${d.id}?name=${encodeURIComponent(file.name)}`);
+              return;
+            }
+          }
+          uploadViaServer(prod, file, idx, totalCount).then(resolve, reject);
+        };
+
+        xhr.onerror = () => {
+          uploadViaServer(prod, file, idx, totalCount).then(resolve, reject);
+        };
+        xhr.send(file);
+      });
+    } catch {
+      return await uploadViaServer(prod, file, idx, totalCount);
+    }
+  };
 
   const uploadToDrive = async (prod: ProductItem, fileList: FileList) => {
     const selected = Array.from(fileList);
@@ -210,14 +283,17 @@ export default function ApkStoreTab() {
     setUploadingId(prod.id);
     setMsgs((m) => ({
       ...m,
-      [prod.id]: `Starting upload (${selected.length} file${selected.length > 1 ? "s" : ""})...`,
+      [prod.id]: `⚡ Direct Drive upload (${selected.length} file${selected.length > 1 ? "s" : ""})...`,
     }));
 
     try {
       const uploadedUrls: string[] = [];
-      for (let i = 0; i < selected.length; i++) {
-        const url = await uploadSingleWithProgress(prod, selected[i], i, selected.length);
-        uploadedUrls.push(url);
+      for (let i = 0; i < selected.length; i += 3) {
+        const chunk = selected.slice(i, i + 3);
+        const res = await Promise.all(
+          chunk.map((f, j) => uploadSingleWithProgress(prod, f, i + j, selected.length))
+        );
+        uploadedUrls.push(...res);
       }
 
       setUploadProg({
@@ -242,7 +318,7 @@ export default function ApkStoreTab() {
 
       setMsgs((m) => ({
         ...m,
-        [prod.id]: `${uploadedUrls.length} file${uploadedUrls.length > 1 ? "s" : ""} uploaded to Google Drive ✔`,
+        [prod.id]: `⚡ ${uploadedUrls.length} file${uploadedUrls.length > 1 ? "s" : ""} uploaded to Drive!`,
       }));
       await refreshFiles();
     } catch (e) {
