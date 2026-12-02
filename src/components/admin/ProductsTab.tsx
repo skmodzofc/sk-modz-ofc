@@ -1015,7 +1015,7 @@ export default function ProductsTab() {
                 if (!groups.length) {
                   return <p className="text-xs text-muted">No matching products found across portals.</p>;
                 }
-                return groups.slice(0, 60).map((g) => {
+                return groups.slice(0, 300).map((g) => {
                   const plans = matchAllServersPlans(g, byServer, pspItems, usdRate);
                   const bestSrv =
                     byServer[1]?.some((x) => (x.groupName || x.name) === g) ? 1
@@ -1027,7 +1027,12 @@ export default function ProductsTab() {
                       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-lav-soft px-3 py-2.5"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-extrabold text-ink">{g}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-xs font-extrabold text-ink">{g}</p>
+                          {([1, 2, 3, 4, 5] as const).filter((sn) => byServer[sn]?.some((x) => (x.groupName || x.name) === g)).map((sn) => (
+                            <span key={sn} className="rounded-full bg-magenta/10 px-1.5 py-0.5 text-[9px] font-black text-magenta">S{sn}</span>
+                          ))}
+                        </div>
                         <p className="mt-0.5 truncate text-[11px] font-semibold text-muted">
                           {plans.map((pl) => `${pl.label} (৳${pl.price})`).join(" · ")}
                         </p>
