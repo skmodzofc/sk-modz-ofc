@@ -428,7 +428,26 @@ function ProductEditor({
                   <select
                     className={inputCls}
                     value={p.delivery}
-                    onChange={(e) => setPlan(i, { delivery: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const srv = val === "PSP5" ? 5 : val === "PSP4" ? 4 : val === "PSP3" ? 3 : val === "PSP2" ? 2 : val === "PSP" ? 1 : 0;
+                      const patch: Record<string, unknown> = { delivery: val };
+                      if (srv > 0) {
+                        const field = srv === 1 ? "pspProductId" : `pspProductId${srv}`;
+                        const curVal = (p as Record<string, unknown>)[field];
+                        if (!curVal) {
+                          const list = byServer?.[srv as 1 | 2 | 3 | 4 | 5] || [];
+                          const matched = matchPspPlans(form.name, list, undefined, usdRate);
+                          const hit = matched.find((m) => normDurKey(m.label) === normDurKey(p.label));
+                          if (hit?.pspProductId) patch[field] = hit.pspProductId;
+                        }
+                        setTimeout(() => {
+                          const el = document.getElementById(`plan-pid-${form.id}-${i}-${srv}`) as HTMLInputElement | null;
+                          if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+                        }, 80);
+                      }
+                      setPlan(i, patch as any);
+                    }}
                   >
                     <option value="STOCK">My stock</option>
                     <option value="PSP">PSP server 1</option>
@@ -469,7 +488,7 @@ function ProductEditor({
                       className={inputCls}
                       value={p.pspProductId ?? ""}
                       onChange={(e) => { const v = e.target.value || null; setPlan(i, { pspProductId: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP" } : {}) }); }}
-                      placeholder="ID 1"
+                      id={`plan-pid-${form.id}-${i}-1`} placeholder="ID 1"
                     />
                   </div>
                   <div>
@@ -478,7 +497,7 @@ function ProductEditor({
                       className={inputCls}
                       value={p.pspProductId2 ?? ""}
                       onChange={(e) => { const v = e.target.value || null; setPlan(i, { pspProductId2: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP2" } : {}) }); }}
-                      placeholder="ID 2"
+                      id={`plan-pid-${form.id}-${i}-2`} placeholder="ID 2"
                     />
                   </div>
                   <div>
@@ -487,16 +506,16 @@ function ProductEditor({
                       className={inputCls}
                       value={p.pspProductId3 ?? ""}
                       onChange={(e) => { const v = e.target.value || null; setPlan(i, { pspProductId3: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP3" } : {}) }); }}
-                      placeholder="ID 3"
+                      id={`plan-pid-${form.id}-${i}-3`} placeholder="ID 3"
                     />
                   </div>
                   <div>
                     <label className={labelCls}>DELTA MOD ID</label>
-                    <input className={inputCls} value={(p as any).pspProductId4 ?? ""} onChange={(e) => { const v = e.target.value || null; setPlan(i, { ...(p as any), pspProductId4: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP4" } : {}) } as any); }} placeholder="Delta ID" />
+                    <input className={inputCls} value={(p as any).pspProductId4 ?? ""} onChange={(e) => { const v = e.target.value || null; setPlan(i, { ...(p as any), pspProductId4: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP4" } : {}) } as any); }} id={`plan-pid-${form.id}-${i}-4`} placeholder="Delta ID" />
                   </div>
                   <div>
                     <label className={labelCls}>ROX MODS ID</label>
-                    <input className={inputCls} value={(p as any).pspProductId5 ?? ""} onChange={(e) => { const v = e.target.value || null; setPlan(i, { ...(p as any), pspProductId5: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP5" } : {}) } as any); }} placeholder="Rox ID" />
+                    <input className={inputCls} value={(p as any).pspProductId5 ?? ""} onChange={(e) => { const v = e.target.value || null; setPlan(i, { ...(p as any), pspProductId5: v, ...(v && p.delivery === "STOCK" ? { delivery: "PSP5" } : {}) } as any); }} id={`plan-pid-${form.id}-${i}-5`} placeholder="Rox ID" />
                   </div>
                 </div>
 
