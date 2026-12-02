@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Upload, Trash2, RefreshCw, Unplug, FileArchive, CheckCircle2, FolderOpen } from "lucide-react";
+import { Upload, Trash2, RefreshCw, Unplug, FileArchive, CheckCircle2, FolderOpen, AlertTriangle, X } from "lucide-react";
 import { api, cardCls } from "./shared";
 
 type ProductItem = {
@@ -57,6 +57,8 @@ export default function ApkStoreTab() {
   const [loading, setLoading] = useState(true);
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [msgs, setMsgs] = useState<Record<number, string>>({});
+  const [askDisconnect, setAskDisconnect] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,6 +87,17 @@ export default function ApkStoreTab() {
     ]);
     setFiles(fd.files || []);
     setDrive(gd);
+  };
+
+  const confirmDisconnect = async () => {
+    setDisconnecting(true);
+    try {
+      await api("/api/admin/gdrive/status", { method: "DELETE" });
+      setAskDisconnect(false);
+      await refreshFiles();
+    } finally {
+      setDisconnecting(false);
+    }
   };
 
   const uploadToDrive = async (prod: ProductItem, file: File) => {
@@ -127,46 +140,74 @@ export default function ApkStoreTab() {
 
   return (
     <div className="space-y-4">
-      {/* Google Drive Logo + Storage Space Bar */}
-      <div className={`${cardCls} p-5`}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-60 flex-1 items-center gap-3.5">
-            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-line bg-white shadow-sm">
+      {/* Disconnect Confirmation Popup (Yes / No) */}
+      {askDisconnect && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
+          <div className="modal-pop relative w-full max-w-sm rounded-3xl border border-line bg-white p-6 text-center shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setAskDisconnect(false)}
+              className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-lav-soft text-muted hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-rose-100 text-rose-600">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <h4 className="mt-3 text-base font-extrabold text-ink">Disconnect Google Drive?</h4>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              Are you sure you want to disconnect <strong>{drive?.email || "Google Drive"}</strong>? Existing APK download links will pause until reconnected.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={disconnecting}
+                onClick={() => setAskDisconnect(false)}
+                className="rounded-full border border-line bg-lav-soft py-2.5 text-xs font-extrabold text-ink hover:border-magenta"
+              >
+                No, Keep It
+              </button>
+              <button
+                type="button"
+                disabled={disconnecting}
+                onClick={() => void confirmDisconnect()}
+                className="rounded-full bg-rose-600 py-2.5 text-xs font-extrabold text-white shadow hover:bg-rose-700 disabled:opacity-60"
+              >
+                {disconnecting ? "Disconnecting..." : "Yes, Disconnect"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Premium Dark-Glass Google Drive Card */}
+      <div className="relative overflow-hidden rounded-[26px] border border-white/15 bg-gradient-to-br from-[#0f172a] via-[#131b35] to-[#1e1035] p-5 text-white shadow-xl">
+        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-500/20 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-emerald-500/15 blur-2xl" />
+
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white shadow-lg">
               <DriveLogo />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-extrabold text-ink">APK Store · Google Drive</h3>
+                <h3 className="text-base font-extrabold tracking-tight text-white">Google Drive Vault</h3>
                 {drive?.connected ? (
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
-                    CONNECTED
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/40">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> CONNECTED
                   </span>
                 ) : (
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-700">
+                  <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 ring-1 ring-amber-400/40">
                     NOT CONNECTED
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 truncate text-xs text-muted">
+              <p className="mt-0.5 truncate text-xs text-slate-300">
                 {drive?.connected
-                  ? `${drive.email || "Google Drive"} · Auto per-product folders`
-                  : "Connect Google Drive to store all APKs/ZIPs & show direct downloads."}
+                  ? `${drive.email || "Google Drive"} · Auto Per-Product Folders`
+                  : "Connect Google Drive to store APKs in per-product folders."}
               </p>
-
-              {drive?.connected && (drive.limit ?? 0) > 0 && (
-                <div className="mt-2.5">
-                  <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-ink">{fmtGB(drive.free)} free of {fmtGB(drive.limit)}</span>
-                    <span className={isLow ? "text-[#E81123]" : "text-[#0078D4]"}>{pct}% used</span>
-                  </div>
-                  <div className="h-3 w-full overflow-hidden rounded-full border border-slate-200 bg-[#E6E6E6]">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${pct}%`, backgroundColor: isLow ? "#E81123" : "#0078D4" }}
-                    />
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -176,18 +217,14 @@ export default function ApkStoreTab() {
                 <button
                   type="button"
                   onClick={() => void refreshFiles()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-bold text-ink hover:border-magenta"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur hover:bg-white/20"
                 >
                   <RefreshCw className="h-3.5 w-3.5" /> Refresh
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    if (!confirm("Disconnect Google Drive?")) return;
-                    await api("/api/admin/gdrive/status", { method: "DELETE" });
-                    void refreshFiles();
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600"
+                  onClick={() => setAskDisconnect(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-500/20 px-3.5 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
                 >
                   <Unplug className="h-3.5 w-3.5" /> Disconnect
                 </button>
@@ -195,16 +232,50 @@ export default function ApkStoreTab() {
             ) : (
               <a
                 href="/api/admin/gdrive/auth"
-                className="btn-gradient inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-sky-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg"
               >
                 Connect Google Drive
               </a>
             )}
           </div>
         </div>
+
+        {drive?.connected && (drive.limit ?? 0) > 0 && (
+          <div className="relative mt-4 rounded-2xl border border-white/10 bg-black/30 p-3.5 backdrop-blur">
+            <div className="mb-2 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-white/5 px-2 py-1.5">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Used</p>
+                <p className="text-xs font-extrabold text-sky-300">{fmtGB(drive.usage)}</p>
+              </div>
+              <div className="rounded-xl bg-white/5 px-2 py-1.5">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Free</p>
+                <p className="text-xs font-extrabold text-emerald-300">{fmtGB(drive.free)}</p>
+              </div>
+              <div className="rounded-xl bg-white/5 px-2 py-1.5">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Total</p>
+                <p className="text-xs font-extrabold text-white">{fmtGB(drive.limit)}</p>
+              </div>
+            </div>
+            <div className="h-3 w-full overflow-hidden rounded-full bg-white/10 p-0.5">
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${Math.max(2, pct)}%`,
+                  background: isLow
+                    ? "linear-gradient(90deg, #f43f5e, #ef4444)"
+                    : "linear-gradient(90deg, #34A853, #4285F4, #FBBC04)",
+                }}
+              />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+              <span>SK MODZ Drive (G:)</span>
+              <span className={isLow ? "text-rose-400" : "text-emerald-300"}>{pct}% used</span>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* All Products APK Upload & File & Setup Sync */}
+      {/* All Products APK Upload */}
       <div className={cardCls}>
         <h4 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink">
           <FolderOpen className="h-4 w-4 text-magenta" />
