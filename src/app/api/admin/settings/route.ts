@@ -65,11 +65,7 @@ export async function GET() {
   const settings: Record<string, string> = {};
   for (const k of EDITABLE) {
     const val = (cfg[k] ?? "").trim();
-    if (SECRET_KEYS.includes(k) && val.length > 0) {
-      settings[k] = MASK;
-    } else {
-      settings[k] = val;
-    }
+    settings[k] = val;
   }
   return NextResponse.json({ settings });
 }

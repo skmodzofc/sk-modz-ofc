@@ -97,6 +97,7 @@ export async function pspBalance(server: 1 | 2 | 3 | 4 | 5 = 1): Promise<number 
             cache: "no-store",
           }
     );
+    if (!res.ok) console.error("PSP_BAL_FAIL", server, res.status);
     const data = await res.json().catch(() => null);
     const raw = data?.balance ?? data?.credit ?? data?.credits ?? data?.data?.balance ?? data?.data?.credit;
     if (raw === undefined || raw === null || raw === "") return null;
