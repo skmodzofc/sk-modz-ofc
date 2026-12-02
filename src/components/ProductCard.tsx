@@ -88,8 +88,7 @@ export default function ProductCard({
       </div>
 
       <button
-          disabled={isOffline}
-          onClick={() => !isOffline && onBuy(product)}
+          onClick={() => onBuy(product)}
         className="btn-solid mt-2 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-extrabold"
       >
         <ShoppingCart className="h-3.5 w-3.5" />

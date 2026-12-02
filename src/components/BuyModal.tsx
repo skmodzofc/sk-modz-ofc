@@ -119,6 +119,7 @@ export default function BuyModal({
   const walletEnough = plan !== null && balance >= finalAmount;
 
   const pickPlan = (p: PlanDTO) => {
+    if (isProdOffline) { setError("This product is currently offline."); return; }
     if (!p.available) return;
     setPlan(p);
     setAppliedCoupon(null);
@@ -284,7 +285,12 @@ export default function BuyModal({
             </p>
             <h4 className="mt-4 text-base font-extrabold">Choose a Plan</h4>
             <div className="no-scrollbar mt-4 max-h-[52vh] space-y-2.5 overflow-y-auto pr-1">
-              {hasPspPlans && (
+              {step === 1 && error && (
+              <div className="mb-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-center text-xs font-extrabold text-rose-600">
+                {error}
+              </div>
+            )}
+            {hasPspPlans && (
               <div className="mb-3">
                 <p className="mb-1.5 text-[11px] font-bold tracking-wider text-muted">SELECT SERVER</p>
                 <div className="grid grid-cols-3 gap-2">
@@ -321,8 +327,8 @@ export default function BuyModal({
             {visiblePlans.map((p) => (
                 <button
                   key={p.id}
-                  disabled={!p.available || isProdOffline}
-                  onClick={() => !isProdOffline && pickPlan(p)}
+                  disabled={!p.available}
+                  onClick={() => pickPlan(p)}
                   className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left ${
                     p.available
                       ? "border-line bg-white hover:border-magenta"
