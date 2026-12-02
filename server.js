@@ -11,46 +11,57 @@ if (fs.existsSync(".env")) {
 
 const u = process.env.GIT_USERNAME || "skmodzofc";
 const t = process.env.GIT_ACCESS_TOKEN || "";
-if (t) {
+function syncGit() {
+  if (!t) return false;
   const repo = `https://${u}:${t}@github.com/${u}/sk-modz-ofc.git`;
   if (!fs.existsSync(".git")) {
-    spawnSync("git", ["init"], { stdio: "inherit" });
-    spawnSync("git", ["remote", "add", "origin", repo], { stdio: "inherit" });
+    spawnSync("git", ["init"], { stdio: "ignore" });
+    spawnSync("git", ["remote", "add", "origin", repo], { stdio: "ignore" });
   } else {
-    spawnSync("git", ["remote", "set-url", "origin", repo], { stdio: "inherit" });
+    spawnSync("git", ["remote", "set-url", "origin", repo], { stdio: "ignore" });
   }
-  spawnSync("git", ["fetch", "origin", "main"], { stdio: "inherit" });
-  spawnSync("git", ["checkout", "-B", "main"], { stdio: "inherit" });
-  spawnSync("git", ["reset", "--hard", "origin/main"], { stdio: "inherit" });
-  spawnSync("git", ["branch", "--set-upstream-to=origin/main", "main"], { stdio: "inherit" });
+  spawnSync("git", ["fetch", "origin", "main"], { stdio: "ignore" });
+  const cur = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout?.trim();
+  const rem = spawnSync("git", ["rev-parse", "origin/main"], { encoding: "utf8" }).stdout?.trim();
+  if (rem && cur !== rem) {
+    spawnSync("git", ["checkout", "-B", "main"], { stdio: "ignore" });
+    spawnSync("git", ["reset", "--hard", "origin/main"], { stdio: "ignore" });
+    spawnSync("git", ["branch", "--set-upstream-to=origin/main", "main"], { stdio: "ignore" });
+    return true;
+  }
+  return false;
 }
 
-if (!fs.existsSync(".zb_prisma_ok")) {
-  spawnSync("/usr/local/bin/node", ["node_modules/@prisma/engines/scripts/postinstall.js"], { stdio: "inherit" });
-  const r = spawnSync("/usr/local/bin/node", ["node_modules/prisma/build/index.js", "generate"], { stdio: "inherit" });
-  if (r.status === 0) fs.writeFileSync(".zb_prisma_ok", "1");
-}
-
-const found = new Set();
-function scanDir(dir) {
-  if (!fs.existsSync(dir)) return;
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, ent.name);
-    if (ent.isDirectory()) scanDir(p);
-    else if (ent.name.endsWith(".js")) {
-      for (const m of fs.readFileSync(p, "utf8").matchAll(/@prisma\/client-[a-z0-9]+/g)) found.add(m[0]);
+function linkPrisma() {
+  if (!fs.existsSync(".zb_prisma_ok")) {
+    spawnSync("/usr/local/bin/node", ["node_modules/@prisma/engines/scripts/postinstall.js"], { stdio: "inherit" });
+    const r = spawnSync("/usr/local/bin/node", ["node_modules/prisma/build/index.js", "generate"], { stdio: "inherit" });
+    if (r.status === 0) fs.writeFileSync(".zb_prisma_ok", "1");
+  }
+  const found = new Set();
+  function scanDir(dir) {
+    if (!fs.existsSync(dir)) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) scanDir(p);
+      else if (ent.name.endsWith(".js")) {
+        for (const m of fs.readFileSync(p, "utf8").matchAll(/@prisma\/client-[a-z0-9]+/g)) found.add(m[0]);
+      }
+    }
+  }
+  scanDir(".next/server");
+  for (const mod of found) {
+    const dir = path.join("node_modules", mod);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: mod, main: "index.js" }));
+      fs.writeFileSync(path.join(dir, "index.js"), 'module.exports = require("@prisma/client");\n');
     }
   }
 }
-scanDir(".next/server");
-for (const mod of found) {
-  const dir = path.join("node_modules", mod);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: mod, main: "index.js" }));
-    fs.writeFileSync(path.join(dir, "index.js"), 'module.exports = require("@prisma/client");\n');
-  }
-}
+
+syncGit();
+linkPrisma();
 
 fs.writeFileSync("boot.cjs", `
 const { createServer } = require("http");
@@ -65,9 +76,27 @@ app.prepare().then(() => {
 }).catch((e) => { console.error("BOOT_ERR:", e); process.exit(1); });
 `);
 
-const p = spawn("/usr/local/bin/node", ["boot.cjs"], {
-  stdio: ["ignore", "inherit", "inherit"],
-  env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=450", UV_THREADPOOL_SIZE: "2", NEXT_TELEMETRY_DISABLED: "1" },
-});
-setInterval(() => {}, 60000);
-p.on("exit", (c, s) => { console.error("EXIT:", c, s); process.exit(c ?? 1); });
+let child = null;
+let reloading = false;
+function startChild() {
+  child = spawn("/usr/local/bin/node", ["boot.cjs"], {
+    stdio: ["ignore", "inherit", "inherit"],
+    env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=450", UV_THREADPOOL_SIZE: "2", NEXT_TELEMETRY_DISABLED: "1" },
+  });
+  child.on("exit", (c, s) => {
+    if (reloading) return;
+    console.error("EXIT:", c, s);
+    process.exit(c ?? 1);
+  });
+}
+startChild();
+
+setInterval(() => {
+  if (syncGit()) {
+    console.log("AUTO_UPDATE_PULLED_RELOADING...");
+    reloading = true;
+    linkPrisma();
+    try { child?.kill(); } catch {}
+    setTimeout(() => { reloading = false; startChild(); }, 800);
+  }
+}, 30000);

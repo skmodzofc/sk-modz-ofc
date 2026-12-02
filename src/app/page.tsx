@@ -54,6 +54,8 @@ export default async function HomePage() {
       hasSrv1: Boolean(pl.pspProductId),
       hasSrv2: Boolean((pl as any).pspProductId2),
       hasSrv3: Boolean((pl as any).pspProductId3),
+        hasSrv4: Boolean((pl as any).pspProductId4),
+        hasSrv5: Boolean((pl as any).pspProductId5),
     })),
   }));
 

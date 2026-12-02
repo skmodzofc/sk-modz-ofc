@@ -59,6 +59,8 @@ export async function PUT(
       pspProductId: p.pspProductId || null,
       pspProductId2: p.pspProductId2 || null,
       pspProductId3: p.pspProductId3 || null,
+          pspProductId4: pl.pspProductId4 ? String(pl.pspProductId4).trim() : null,
+          pspProductId5: pl.pspProductId5 ? String(pl.pspProductId5).trim() : null,
       sort,
     };
     if (p.id) {

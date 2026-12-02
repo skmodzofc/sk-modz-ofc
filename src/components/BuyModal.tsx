@@ -83,29 +83,33 @@ export default function BuyModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const hasPspPlans = product.plans.some((pl) => pl.delivery === "PSP" || pl.delivery === "PSP2" || pl.delivery === "PSP3");
-  const preferredDeliv = product.plans.find((pl) => pl.delivery === "PSP" || pl.delivery === "PSP2" || pl.delivery === "PSP3")?.delivery;
-  const preferredSrvId = preferredDeliv === "PSP3" ? 3 : preferredDeliv === "PSP2" ? 2 : preferredDeliv === "PSP" ? 1 : null;
+  const hasPspPlans = product.plans.some((pl) => ["PSP", "PSP2", "PSP3", "PSP4", "PSP5"].includes(pl.delivery));
+  const preferredDeliv = product.plans.find((pl) => ["PSP", "PSP2", "PSP3", "PSP4", "PSP5"].includes(pl.delivery))?.delivery;
+  const preferredSrvId = preferredDeliv === "PSP5" ? 5 : preferredDeliv === "PSP4" ? 4 : preferredDeliv === "PSP3" ? 3 : preferredDeliv === "PSP2" ? 2 : preferredDeliv === "PSP" ? 1 : null;
   const srvHasPlans = (sid: number) =>
     product.plans.some((pl) =>
-      sid === 1 ? (pl.hasSrv1 || pl.delivery === "PSP") : sid === 2 ? (pl.hasSrv2 || pl.delivery === "PSP2") : (pl.hasSrv3 || pl.delivery === "PSP3")
+      sid === 1 ? (pl.hasSrv1 || pl.delivery === "PSP") : sid === 2 ? (pl.hasSrv2 || pl.delivery === "PSP2") : sid === 3 ? (pl.hasSrv3 || pl.delivery === "PSP3") : sid === 4 ? ((pl as any).hasSrv4 || pl.delivery === "PSP4") : ((pl as any).hasSrv5 || pl.delivery === "PSP5")
     );
   const autoSrv =
     (preferredSrvId && servers.find((s) => s.id === preferredSrvId && s.online && srvHasPlans(s.id))?.id) ??
     servers.find((s) => s.online && srvHasPlans(s.id))?.id ??
     servers.find((s) => s.online)?.id ??
     1;
-  const activeSrvNum = selectedSrv === "PSP2" ? 2 : selectedSrv === "PSP3" ? 3 : selectedSrv === "PSP" ? 1 : autoSrv;
-  const activeSrv = activeSrvNum === 2 ? "PSP2" : activeSrvNum === 3 ? "PSP3" : "PSP";
+  const activeSrvNum = selectedSrv === "PSP5" ? 5 : selectedSrv === "PSP4" ? 4 : selectedSrv === "PSP2" ? 2 : selectedSrv === "PSP3" ? 3 : selectedSrv === "PSP" ? 1 : autoSrv;
+  const activeSrv = activeSrvNum === 5 ? "PSP5" : activeSrvNum === 4 ? "PSP4" : activeSrvNum === 2 ? "PSP2" : activeSrvNum === 3 ? "PSP3" : "PSP";
   const hasAnyForSrv = product.plans.some((pl) =>
-    activeSrvNum === 1 ? (pl.hasSrv1 || pl.delivery === "PSP") : activeSrvNum === 2 ? (pl.hasSrv2 || pl.delivery === "PSP2") : (pl.hasSrv3 || pl.delivery === "PSP3")
+    srvHasPlans(activeSrvNum)
   );
   const visiblePlans = hasPspPlans && hasAnyForSrv
     ? product.plans.filter((pl) => {
-        if (pl.delivery !== "PSP" && pl.delivery !== "PSP2" && pl.delivery !== "PSP3") return true;
+        if (
+
+!["PSP", "PSP2", "PSP3", "PSP4", "PSP5"].includes(pl.delivery)) return true;
         if (activeSrvNum === 1) return pl.hasSrv1 || pl.delivery === "PSP";
         if (activeSrvNum === 2) return pl.hasSrv2 || pl.delivery === "PSP2";
-        return pl.hasSrv3 || pl.delivery === "PSP3";
+        if (activeSrvNum === 3) return pl.hasSrv3 || pl.delivery === "PSP3";
+        if (activeSrvNum === 4) return (pl as any).hasSrv4 || pl.delivery === "PSP4";
+        return (pl as any).hasSrv5 || pl.delivery === "PSP5";
       })
     : product.plans;
   const balance = user?.walletBalance ?? 0;
@@ -276,8 +280,8 @@ export default function BuyModal({
               <div className="mb-3">
                 <p className="mb-1.5 text-[11px] font-bold tracking-wider text-muted">SELECT SERVER</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {servers.map((srv) => {
-                    const hasPlansForSrv = product.plans.some((pl) => srv.id === 1 ? (pl.hasSrv1 || pl.delivery === "PSP") : srv.id === 2 ? (pl.hasSrv2 || pl.delivery === "PSP2") : (pl.hasSrv3 || pl.delivery === "PSP3"));
+                  {servers.filter((s) => s.id <= 3 || srvHasPlans(s.id)).map((srv) => {
+                    const hasPlansForSrv = srvHasPlans(srv.id);
                     const isOnline = srv.online;
                     const canUse = isOnline && hasPlansForSrv;
                     const active = activeSrv === srv.delivery;
@@ -330,10 +334,7 @@ export default function BuyModal({
                       </span>
                     )}
                   </span>
-                  <span className="flex items-center gap-1">
-                    <span className="font-extrabold text-magenta">{taka(p.price)}</span>
-                    <ChevronRight className="h-4 w-4 text-muted" />
-                  </span>
+                  {p.available ? (<span className="flex items-center gap-1"><span className="font-extrabold text-magenta">{taka(p.price)}</span><ChevronRight className="h-4 w-4 text-muted" /></span>) : (<span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-600">STOCK OUT</span>)}
                 </button>
               ))}
             </div>
