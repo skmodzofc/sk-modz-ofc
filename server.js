@@ -11,8 +11,12 @@ if (fs.existsSync(".env")) {
 
 const u = process.env.GIT_USERNAME || "skmodzofc";
 const t = process.env.GIT_ACCESS_TOKEN || "";
+
 function syncGit() {
-  if (!t) return false;
+  if (!t) {
+    console.warn("ZB_AUTO_SYNC: GIT_ACCESS_TOKEN missing in Zero-Bot .env");
+    return false;
+  }
   const repo = `https://${u}:${t}@github.com/${u}/sk-modz-ofc.git`;
   if (!fs.existsSync(".git")) {
     spawnSync("git", ["init"], { stdio: "ignore" });
@@ -20,13 +24,16 @@ function syncGit() {
   } else {
     spawnSync("git", ["remote", "set-url", "origin", repo], { stdio: "ignore" });
   }
-  spawnSync("git", ["fetch", "origin", "main"], { stdio: "ignore" });
+  const f = spawnSync("git", ["fetch", "origin", "main"], { encoding: "utf8" });
+  if (f.status !== 0) {
+    console.error("ZB_GIT_FETCH_ERR:", (f.stderr || "").slice(0, 120));
+    return false;
+  }
   const cur = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout?.trim();
   const rem = spawnSync("git", ["rev-parse", "origin/main"], { encoding: "utf8" }).stdout?.trim();
   if (rem && cur !== rem) {
-    spawnSync("git", ["checkout", "-B", "main"], { stdio: "ignore" });
-    spawnSync("git", ["reset", "--hard", "origin/main"], { stdio: "ignore" });
-    spawnSync("git", ["branch", "--set-upstream-to=origin/main", "main"], { stdio: "ignore" });
+    spawnSync("git", ["reset", "--hard", "origin/main"], { stdio: "inherit" });
+    spawnSync("git", ["branch", "-M", "main"], { stdio: "ignore" });
     return true;
   }
   return false;
@@ -41,8 +48,8 @@ function linkPrisma() {
     console.log("ZB_CLIENT_COPIED");
   }
   if (!fs.existsSync(".zb_prisma_ok")) {
-    spawnSync("/usr/local/bin/node", ["node_modules/@prisma/engines/scripts/postinstall.js"], { stdio: "inherit" });
-    const r = spawnSync("/usr/local/bin/node", ["node_modules/prisma/build/index.js", "generate"], { stdio: "inherit" });
+    spawnSync(process.execPath, ["node_modules/@prisma/engines/scripts/postinstall.js"], { stdio: "inherit" });
+    const r = spawnSync(process.execPath, ["node_modules/prisma/build/index.js", "generate"], { stdio: "inherit" });
     if (r.status === 0) fs.writeFileSync(".zb_prisma_ok", "1");
   }
   const found = new Set();
@@ -70,8 +77,9 @@ function linkPrisma() {
 syncGit();
 linkPrisma();
 
-fs.writeFileSync("boot.cjs", `
-const { createServer } = require("http");
+fs.writeFileSync(
+  "boot.cjs",
+  `const { createServer } = require("http");
 const next = require("next");
 const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
 const app = next({ dev: false, dir: __dirname });
@@ -81,17 +89,22 @@ app.prepare().then(() => {
     console.log("SK_MODZ_LIVE_ON_PORT_" + port);
   });
 }).catch((e) => { console.error("BOOT_ERR:", e); process.exit(1); });
-`);
+`
+);
 
 let child = null;
 let reloading = false;
 function startChild() {
-  child = spawn("/usr/local/bin/node", ["boot.cjs"], {
+  child = spawn(process.execPath, ["boot.cjs"], {
     stdio: ["ignore", "inherit", "inherit"],
     env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=450", UV_THREADPOOL_SIZE: "2", NEXT_TELEMETRY_DISABLED: "1" },
   });
   child.on("exit", (c, s) => {
-    if (reloading) return;
+    if (reloading) {
+      reloading = false;
+      setTimeout(startChild, 300);
+      return;
+    }
     console.error("EXIT:", c, s);
     process.exit(c ?? 1);
   });
@@ -103,7 +116,11 @@ setInterval(() => {
     console.log("AUTO_UPDATE_PULLED_RELOADING...");
     reloading = true;
     linkPrisma();
-    try { child?.kill(); } catch {}
-    setTimeout(() => { reloading = false; startChild(); }, 800);
+    try { child?.kill("SIGTERM"); } catch {}
+    setTimeout(() => {
+      if (reloading) {
+        try { child?.kill("SIGKILL"); } catch {}
+      }
+    }, 3000);
   }
-}, 30000);
+}, 20000);

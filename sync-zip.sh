@@ -20,6 +20,15 @@ git add .
 git commit -m "auto update" || true
 git push origin main
 
+ZB_KEY=$(grep -E '^ZB_API_KEY=' .env 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+if [ -n "$ZB_KEY" ]; then
+  echo "🔄 Triggering Zero-Bot instant restart..."
+  curl -fsSL -X POST "https://panel.zero-bot.net/api/client/servers/a3c04d7b/power" \
+    -H "Authorization: Bearer $ZB_KEY" \
+    -H "Content-Type: application/json" \
+    -d '{"signal":"restart"}' >/dev/null 2>&1 || true
+fi
+
 BID=$(cat .next/BUILD_ID 2>/dev/null || echo "")
 echo ""
 echo "⏳ Waiting for Zero-Bot Auto-Update..."
@@ -30,7 +39,7 @@ for i in $(seq 1 30); do
   BAR=$(printf "%${FILLED}s" | tr ' ' '#')
   EMPTY=$(printf "%$((20 - FILLED))s" | tr ' ' '-')
   printf "\r[%s%s] %3d%% (%ds) " "$BAR" "$EMPTY" "$PCT" "$((i * 2))"
-  if [ -n "$BID" ] && curl -fsSL --max-time 3 "https://skmodz.com" 2>/dev/null | grep -q "$BID"; then
+  if [ -n "$BID" ] && curl -fsSL --max-time 3 "https://skmodz.com/_next/static/${BID}/_buildManifest.js" >/dev/null 2>&1; then
     OK=1
     break
   fi
@@ -40,5 +49,5 @@ echo ""
 if [ "$OK" = "1" ]; then
   echo "[####################] 100% ✔ Zero-Bot LIVE with new update!"
 else
-  echo "❌ Zero-Bot auto-restart হয়নি — Console থেকে Restart দিন।"
+  echo "❌ Zero-Bot auto-restart হয়নি — এক্ষুনি নিচের টিপস দেখুন বা Console থেকে ১ বার Restart দিন।"
 fi
