@@ -970,6 +970,8 @@ export default function ProductsTab() {
                   ...(byServer[1] || []),
                   ...(byServer[2] || []),
                   ...(byServer[3] || []),
+                  ...(byServer[4] || []),
+                  ...(byServer[5] || []),
                   ...pspItems,
                 ];
                 const seen = new Map<string, string>();
