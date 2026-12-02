@@ -27,7 +27,6 @@ import ContentTab from "./ContentTab";
 import SettingsTab from "./SettingsTab";
 import CouponsTab from "./CouponsTab";
 import FooterTab from "./FooterTab";
-import FileSetupTab from "./FileSetupTab";
 import ApkStoreTab from "./ApkStoreTab";
 import TempMailClient from "./TempMailClient";
 import SubAdminsTab from "./SubAdminsTab";
@@ -36,7 +35,6 @@ import NeonUsageCard from "./NeonUsageCard";
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "products", label: "Marketplace", icon: ShoppingBag },
-  { id: "filesetup", label: "File & Setup", icon: FolderOpen },
   { id: "apkstore", label: "APK Store", icon: HardDrive },
   { id: "tempmail", label: "Temp Mail", icon: Mail },
   { id: "stock", label: "Stock Dashboard", icon: BarChart2 },
@@ -255,7 +253,6 @@ export default function AdminPanel({
       <div className="mt-5">
         {tab === "overview" && (isOwner || adminPerms.includes("overview")) && <OverviewTab />}
         {tab === "products" && (isOwner || adminPerms.includes("products")) && <ProductsTab />}
-        {tab === "filesetup" && (isOwner || adminPerms.includes("filesetup")) && <FileSetupTab />}
         {tab === "apkstore" && (isOwner || adminPerms.includes("filesetup") || adminPerms.includes("products")) && <ApkStoreTab />}
         {tab === "tempmail" && (isOwner || adminPerms.includes("tempmail")) && <TempMailClient />}
         {tab === "stock" && (isOwner || adminPerms.includes("stock")) && <StockTab />}

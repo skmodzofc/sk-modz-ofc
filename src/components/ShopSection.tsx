@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X, ChevronRight, Download, PlaySquare } from "lucide-react";
+import { X, ChevronRight, Download, PlaySquare, Loader2, FileArchive } from "lucide-react";
 import type { ProductDTO, SessionUser } from "@/lib/types";
 import ProductCard from "./ProductCard";
 import BuyModal from "./BuyModal";
@@ -36,6 +36,53 @@ export default function ShopSection({
   const [cat, setCat] = useState("all");
   const [buy, setBuy] = useState<ProductDTO | null>(null);
   const [setupProd, setSetupProd] = useState<ProductDTO | null>(null);
+  const [driveFiles, setDriveFiles] = useState<{ id: string; name: string; url: string; size: number }[]>([]);
+  const [loadingDriveFiles, setLoadingDriveFiles] = useState(false);
+  const [downloadingAll, setDownloadingAll] = useState(false);
+
+  useEffect(() => {
+    if (!setupProd) {
+      setDriveFiles([]);
+      setLoadingDriveFiles(false);
+      setDownloadingAll(false);
+      return;
+    }
+    let active = true;
+    setLoadingDriveFiles(true);
+    fetch(`/api/gdrive/product-files?name=${encodeURIComponent(setupProd.name)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (active) setDriveFiles(Array.isArray(d.files) ? d.files : []);
+      })
+      .catch(() => {
+        if (active) setDriveFiles([]);
+      })
+      .finally(() => {
+        if (active) setLoadingDriveFiles(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [setupProd]);
+
+  const downloadAllDriveFiles = () => {
+    if (driveFiles.length === 0) return;
+    setDownloadingAll(true);
+    driveFiles.forEach((f, idx) => {
+      setTimeout(() => {
+        const a = document.createElement("a");
+        a.href = f.url;
+        a.download = f.name;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        if (idx === driveFiles.length - 1) {
+          setTimeout(() => setDownloadingAll(false), 700);
+        }
+      }, idx * 250);
+    });
+  };
   const [slide, setSlide] = useState(0);
   const touchX = useRef<number | null>(null);
 
@@ -151,17 +198,66 @@ export default function ShopSection({
                 <span>SET-UP VIDEO</span>
                 <ChevronRight className="ml-auto h-4 w-4" />
               </a>
-              <a
-                href={setupProd.apkFileUrl?.trim() || "/resources"}
-                download={setupProd.apkFileUrl?.startsWith("/uploads/") ? true : undefined}
-                target={setupProd.apkFileUrl?.trim() ? "_blank" : undefined}
-                rel={setupProd.apkFileUrl?.trim() ? "noreferrer" : undefined}
-                className="flex items-center gap-3 rounded-2xl bg-purple-600 px-4 py-3.5 text-sm font-extrabold text-white shadow transition hover:bg-purple-700"
-              >
-                <Download className="h-5 w-5 shrink-0" />
-                <span>UPDATED APK / FILE</span>
-                <ChevronRight className="ml-auto h-4 w-4" />
-              </a>
+
+              {loadingDriveFiles ? (
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3.5 text-xs font-bold text-slate-300">
+                  <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
+                  <span>Loading APKs from Google Drive...</span>
+                </div>
+              ) : driveFiles.length > 0 ? (
+                <div className="space-y-2">
+                  {driveFiles.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={downloadingAll}
+                      onClick={downloadAllDriveFiles}
+                      className="flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-70"
+                    >
+                      <Download className="h-5 w-5 shrink-0" />
+                      <span>
+                        {downloadingAll
+                          ? `DOWNLOADING ALL (${driveFiles.length})...`
+                          : `DOWNLOAD ALL (${driveFiles.length} APKs)`}
+                      </span>
+                      <ChevronRight className="ml-auto h-4 w-4" />
+                    </button>
+                  )}
+
+                  <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
+                    {driveFiles.map((f) => (
+                      <a
+                        key={f.id}
+                        href={f.url}
+                        download={f.name}
+                        className="flex items-center gap-3 rounded-2xl bg-purple-600 px-4 py-3 text-xs font-extrabold text-white shadow transition hover:bg-purple-700"
+                      >
+                        <FileArchive className="h-4 w-4 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate">{f.name}</p>
+                          <p className="text-[10px] font-semibold text-purple-200">
+                            {f.size >= 1024 * 1024
+                              ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
+                              : `${Math.max(1, Math.round(f.size / 1024))} KB`}
+                          </p>
+                        </div>
+                        <Download className="h-4 w-4 shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <a
+                  href={setupProd.apkFileUrl?.trim() || "/resources"}
+                  download={setupProd.apkFileUrl?.startsWith("/uploads/") ? true : undefined}
+                  target={setupProd.apkFileUrl?.trim() ? "_blank" : undefined}
+                  rel={setupProd.apkFileUrl?.trim() ? "noreferrer" : undefined}
+                  className="flex items-center gap-3 rounded-2xl bg-purple-600 px-4 py-3.5 text-sm font-extrabold text-white shadow transition hover:bg-purple-700"
+                >
+                  <Download className="h-5 w-5 shrink-0" />
+                  <span>UPDATED APK / FILE</span>
+                  <ChevronRight className="ml-auto h-4 w-4" />
+                </a>
+              )}
             </div>
           </div>
         </div>

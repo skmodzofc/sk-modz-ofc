@@ -1,7 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Upload, Trash2, RefreshCw, Unplug, FileArchive, CheckCircle2, FolderOpen, AlertTriangle, X } from "lucide-react";
+import {
+  Upload,
+  Trash2,
+  RefreshCw,
+  Unplug,
+  FileArchive,
+  CheckCircle2,
+  FolderOpen,
+  AlertTriangle,
+  X,
+  PlaySquare,
+  Download,
+  Save,
+} from "lucide-react";
 import { api, cardCls } from "./shared";
 
 type ProductItem = {
@@ -10,6 +23,7 @@ type ProductItem = {
   category: string;
   image: string;
   apkFileUrl?: string | null;
+  setupVideoUrl?: string | null;
 };
 
 type UploadedFile = {
@@ -56,9 +70,25 @@ export default function ApkStoreTab() {
   const [drive, setDrive] = useState<DriveStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const [deletingAll, setDeletingAll] = useState(false);
+  const [links, setLinks] = useState<Record<number, { video: string; apk: string }>>({});
   const [msgs, setMsgs] = useState<Record<number, string>>({});
   const [askDisconnect, setAskDisconnect] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+
+  const syncLinks = (prods: ProductItem[]) => {
+    setLinks((prev) => {
+      const next = { ...prev };
+      for (const p of prods) {
+        next[p.id] = {
+          video: p.setupVideoUrl || "",
+          apk: p.apkFileUrl || "",
+        };
+      }
+      return next;
+    });
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,7 +98,9 @@ export default function ApkStoreTab() {
         api<{ files: UploadedFile[] }>("/api/admin/uploads").catch(() => ({ files: [] })),
         api<DriveStatus>("/api/admin/gdrive/status").catch(() => ({ connected: false })),
       ]);
-      setItems(pd.products || []);
+      const prods = pd.products || [];
+      setItems(prods);
+      syncLinks(prods);
       setFiles(fd.files || []);
       setDrive(gd);
     } finally {
@@ -100,29 +132,87 @@ export default function ApkStoreTab() {
     }
   };
 
-  const uploadToDrive = async (prod: ProductItem, file: File) => {
+  const uploadToDrive = async (prod: ProductItem, fileList: FileList) => {
+    const selected = Array.from(fileList);
+    if (selected.length === 0) return;
     setUploadingId(prod.id);
-    setMsgs((m) => ({ ...m, [prod.id]: "Uploading to Google Drive..." }));
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("target", "gdrive");
-      fd.append("productName", prod.name);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || "Upload failed");
+    setMsgs((m) => ({
+      ...m,
+      [prod.id]: `Uploading ${selected.length} file${selected.length > 1 ? "s" : ""} to Google Drive...`,
+    }));
 
-      await api(`/api/admin/products/${prod.id}`, {
-        method: "PATCH",
-        body: { apkFileUrl: d.url },
-      });
-      setItems((prev) => prev.map((x) => (x.id === prod.id ? { ...x, apkFileUrl: d.url } : x)));
-      setMsgs((m) => ({ ...m, [prod.id]: "Uploaded & Linked ✔" }));
+    try {
+      const uploadedUrls: string[] = [];
+      for (let i = 0; i < selected.length; i += 3) {
+        const chunk = selected.slice(i, i + 3);
+        const results = await Promise.all(
+          chunk.map(async (file) => {
+            const fd = new FormData();
+            fd.append("file", file);
+            fd.append("target", "gdrive");
+            fd.append("productName", prod.name);
+            const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(d.error || `Upload failed: ${file.name}`);
+            return d.url as string;
+          })
+        );
+        uploadedUrls.push(...results);
+        setMsgs((m) => ({
+          ...m,
+          [prod.id]: `Uploaded ${Math.min(i + chunk.length, selected.length)}/${selected.length} to Drive...`,
+        }));
+      }
+
+      const primaryUrl = uploadedUrls[0] || prod.apkFileUrl || "";
+      if (primaryUrl) {
+        await api(`/api/admin/products/${prod.id}`, {
+          method: "PATCH",
+          body: { apkFileUrl: primaryUrl },
+        });
+        setItems((prev) => prev.map((x) => (x.id === prod.id ? { ...x, apkFileUrl: primaryUrl } : x)));
+        setLinks((prev) => ({
+          ...prev,
+          [prod.id]: { video: prev[prod.id]?.video ?? prod.setupVideoUrl ?? "", apk: primaryUrl },
+        }));
+      }
+
+      setMsgs((m) => ({
+        ...m,
+        [prod.id]: `${uploadedUrls.length} file${uploadedUrls.length > 1 ? "s" : ""} uploaded to Google Drive ✔`,
+      }));
       await refreshFiles();
     } catch (e) {
       setMsgs((m) => ({ ...m, [prod.id]: e instanceof Error ? e.message : "Upload failed" }));
     } finally {
       setUploadingId(null);
+    }
+  };
+
+  const saveLinks = async (prod: ProductItem) => {
+    const cur = links[prod.id] || { video: prod.setupVideoUrl || "", apk: prod.apkFileUrl || "" };
+    setSavingId(prod.id);
+    setMsgs((m) => ({ ...m, [prod.id]: "Saving links..." }));
+    try {
+      await api(`/api/admin/products/${prod.id}`, {
+        method: "PATCH",
+        body: {
+          setupVideoUrl: cur.video.trim(),
+          apkFileUrl: cur.apk.trim(),
+        },
+      });
+      setItems((prev) =>
+        prev.map((x) =>
+          x.id === prod.id
+            ? { ...x, setupVideoUrl: cur.video.trim(), apkFileUrl: cur.apk.trim() }
+            : x
+        )
+      );
+      setMsgs((m) => ({ ...m, [prod.id]: "Links saved ✔" }));
+    } catch (e) {
+      setMsgs((m) => ({ ...m, [prod.id]: e instanceof Error ? e.message : "Save failed" }));
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -133,14 +223,36 @@ export default function ApkStoreTab() {
     await refreshFiles();
   };
 
-  const pct = drive?.connected && (drive.limit ?? 0) > 0
-    ? Math.min(100, Math.round(((drive.usage || 0) / (drive.limit || 1)) * 100))
-    : 0;
+  const deleteAllFiles = async () => {
+    if (files.length === 0) return;
+    if (!confirm(`Delete all ${files.length} uploaded files from Google Drive & server?`)) return;
+    setDeletingAll(true);
+    try {
+      for (let i = 0; i < files.length; i += 5) {
+        await Promise.all(
+          files.slice(i, i + 5).map((f) =>
+            api("/api/admin/uploads", {
+              method: "DELETE",
+              body: f.id ? { id: f.id } : { name: f.name },
+            }).catch(() => null)
+          )
+        );
+      }
+      setItems((prev) => prev.map((p) => ({ ...p, apkFileUrl: "" })));
+      await refreshFiles();
+    } finally {
+      setDeletingAll(false);
+    }
+  };
+
+  const pct =
+    drive?.connected && (drive.limit ?? 0) > 0
+      ? Math.min(100, Math.round(((drive.usage || 0) / (drive.limit || 1)) * 100))
+      : 0;
   const isLow = pct >= 90;
 
   return (
     <div className="space-y-4">
-      {/* Disconnect Confirmation Popup (Yes / No) */}
       {askDisconnect && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
           <div className="modal-pop relative w-full max-w-sm rounded-3xl border border-line bg-white p-6 text-center shadow-2xl">
@@ -180,7 +292,6 @@ export default function ApkStoreTab() {
         </div>
       )}
 
-      {/* Premium Dark-Glass Google Drive Card */}
       <div className="relative overflow-hidden rounded-[26px] border border-white/15 bg-gradient-to-br from-[#0f172a] via-[#131b35] to-[#1e1035] p-5 text-white shadow-xl">
         <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-500/20 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-emerald-500/15 blur-2xl" />
@@ -205,8 +316,8 @@ export default function ApkStoreTab() {
               </div>
               <p className="mt-0.5 truncate text-xs text-slate-300">
                 {drive?.connected
-                  ? `${drive.email || "Google Drive"} · Auto Per-Product Folders`
-                  : "Connect Google Drive to store APKs in per-product folders."}
+                  ? `${drive.email || "Google Drive"} · Multi-APK Per-Product Folders`
+                  : "Connect Google Drive to store multiple APKs per product."}
               </p>
             </div>
           </div>
@@ -275,72 +386,24 @@ export default function ApkStoreTab() {
         )}
       </div>
 
-      {/* All Products APK Upload */}
-      <div className={cardCls}>
-        <h4 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink">
-          <FolderOpen className="h-4 w-4 text-magenta" />
-          All Products APK / ZIP ({items.length})
-        </h4>
-        {loading ? (
-          <p className="py-6 text-center text-xs text-muted">Loading products...</p>
-        ) : (
-          <div className="space-y-2.5">
-            {items.map((prod) => {
-              const isDriveLink = prod.apkFileUrl?.includes("/api/gdrive/download/");
-              return (
-                <div
-                  key={prod.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-lav-soft/50 p-3"
-                >
-                  <div className="flex min-w-48 flex-1 items-center gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={prod.image} alt={prod.name} className="h-11 w-11 rounded-xl object-cover" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-extrabold text-ink">{prod.name}</p>
-                      {prod.apkFileUrl ? (
-                        <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-semibold text-emerald-600">
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          {isDriveLink ? "Google Drive APK Linked" : prod.apkFileUrl}
-                        </p>
-                      ) : (
-                        <p className="mt-0.5 text-[11px] text-muted">No APK uploaded yet</p>
-                      )}
-                      {msgs[prod.id] && (
-                        <p className="mt-0.5 text-[11px] font-bold text-magenta">{msgs[prod.id]}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <label className="btn-gradient inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold">
-                    <Upload className="h-3.5 w-3.5" />
-                    {uploadingId === prod.id ? "Uploading..." : "Upload APK"}
-                    <input
-                      type="file"
-                      accept=".apk,.zip,.rar,.7z,.exe,.ipa,.obb"
-                      className="hidden"
-                      disabled={uploadingId === prod.id}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) void uploadToDrive(prod, f);
-                        e.target.value = "";
-                      }}
-                    />
-                  </label>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Stored Files List */}
       {files.length > 0 && (
         <div className={cardCls}>
-          <h4 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink">
-            <FileArchive className="h-4 w-4 text-magenta" />
-            Stored Drive & Server Files ({files.length})
-          </h4>
-          <div className="space-y-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="flex items-center gap-2 text-sm font-extrabold text-ink">
+              <FileArchive className="h-4 w-4 text-magenta" />
+              Uploaded APKs & Files ({files.length})
+            </h4>
+            <button
+              type="button"
+              disabled={deletingAll}
+              onClick={() => void deleteAllFiles()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-600 hover:bg-rose-100 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {deletingAll ? "Deleting..." : "Delete All"}
+            </button>
+          </div>
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {files.map((f) => (
               <div key={f.id || f.name} className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
                 <div className="min-w-0 flex-1">
@@ -352,15 +415,157 @@ export default function ApkStoreTab() {
                 <button
                   type="button"
                   onClick={() => void deleteFile(f)}
-                  className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-600"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-600"
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                  <Trash2 className="h-3 w-3" /> Delete
                 </button>
               </div>
             ))}
           </div>
         </div>
       )}
+
+      <div className={cardCls}>
+        <h4 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink">
+          <FolderOpen className="h-4 w-4 text-magenta" />
+          APK Store & Setup Manager ({items.length})
+        </h4>
+        {loading ? (
+          <p className="py-6 text-center text-xs text-muted">Loading products...</p>
+        ) : (
+          <div className="space-y-3">
+            {items.map((prod) => {
+              const prodFiles = files.filter(
+                (f) => f.folderName && f.folderName.toLowerCase() === prod.name.trim().toLowerCase()
+              );
+              const curLinks = links[prod.id] || {
+                video: prod.setupVideoUrl || "",
+                apk: prod.apkFileUrl || "",
+              };
+
+              return (
+                <div
+                  key={prod.id}
+                  className="space-y-3 rounded-2xl border border-line bg-lav-soft/40 p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-48 flex-1 items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={prod.image} alt={prod.name} className="h-11 w-11 rounded-xl object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-extrabold text-ink">{prod.name}</p>
+                          {prodFiles.length > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                              <CheckCircle2 className="h-3 w-3" />
+                              {prodFiles.length} Drive APK{prodFiles.length > 1 ? "s" : ""}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-semibold uppercase text-muted">{prod.category}</p>
+                        {msgs[prod.id] && (
+                          <p className="mt-0.5 text-[11px] font-bold text-magenta">{msgs[prod.id]}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <label className="btn-gradient inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold">
+                      <Upload className="h-3.5 w-3.5" />
+                      {uploadingId === prod.id ? "Uploading..." : "Upload APK(s)"}
+                      <input
+                        type="file"
+                        multiple
+                        accept=".apk,.zip,.rar,.7z,.exe,.ipa,.obb"
+                        className="hidden"
+                        disabled={uploadingId === prod.id}
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files.length > 0) {
+                            void uploadToDrive(prod, e.target.files);
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {prodFiles.length > 0 && (
+                    <div className="space-y-1.5 rounded-xl border border-line bg-white/80 p-2.5">
+                      {prodFiles.map((f) => (
+                        <div
+                          key={f.id || f.name}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-bold text-ink">{f.name}</p>
+                            <p className="text-[10px] text-muted">{fmtMB(f.size)} · Google Drive</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void deleteFile(f)}
+                            className="rounded-lg bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                            title="Delete file"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-rose-600">
+                        <PlaySquare className="h-3 w-3" /> Set-up Video URL (YouTube)
+                      </label>
+                      <input
+                        type="url"
+                        placeholder="https://youtube.com/..."
+                        value={curLinks.video}
+                        onChange={(e) =>
+                          setLinks((prev) => ({
+                            ...prev,
+                            [prod.id]: { ...curLinks, video: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-purple-600">
+                        <Download className="h-3 w-3" /> Updated APK / File URL
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Paste link or upload APK(s) above"
+                        value={curLinks.apk}
+                        onChange={(e) =>
+                          setLinks((prev) => ({
+                            ...prev,
+                            [prod.id]: { ...curLinks, apk: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={savingId === prod.id}
+                      onClick={() => void saveLinks(prod)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-purple-600 px-4 py-1.5 text-xs font-extrabold text-white shadow hover:bg-purple-700 disabled:opacity-60"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {savingId === prod.id ? "Saving..." : "Save Links"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

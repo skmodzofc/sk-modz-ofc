@@ -16,33 +16,57 @@ export async function GET(
 
   const u = new URL(req.url);
   let filename = (u.searchParams.get("name") || "").trim();
-  let mime = "application/octet-stream";
+  let mime = filename.toLowerCase().endsWith(".apk")
+    ? "application/vnd.android.package-archive"
+    : "application/octet-stream";
 
-  const metaRes = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=name,mimeType,size`,
-    { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
-  );
-  if (!metaRes.ok) {
-    return NextResponse.json({ error: "File not found." }, { status: 404 });
-  }
-  const meta = await metaRes.json().catch(() => null);
-  if (!filename && meta?.name) filename = String(meta.name);
-  if (meta?.mimeType) mime = String(meta.mimeType);
-  if (filename.toLowerCase().endsWith(".apk")) mime = "application/vnd.android.package-archive";
-
-  const fileRes = await fetch(
+  const filePromise = fetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`,
     { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
   );
-  if (!fileRes.ok || !fileRes.body) {
-    return NextResponse.json({ error: "Download failed." }, { status: 502 });
+
+  let sizeHeader: string | null = null;
+  if (!filename) {
+    const [metaRes, fileRes] = await Promise.all([
+      fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=name,mimeType,size`,
+        { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
+      ),
+      filePromise,
+    ]);
+    if (metaRes.ok) {
+      const meta = await metaRes.json().catch(() => null);
+      if (meta?.name) filename = String(meta.name);
+      if (meta?.mimeType) mime = String(meta.mimeType);
+      if (meta?.size) sizeHeader = String(meta.size);
+    }
+    if (!fileRes.ok || !fileRes.body) {
+      return NextResponse.json({ error: "Download failed." }, { status: fileRes.status === 404 ? 404 : 502 });
+    }
+    if (filename.toLowerCase().endsWith(".apk")) mime = "application/vnd.android.package-archive";
+    const safeName = (filename || "app.apk").replace(/["\r\n]+/g, "_");
+    const headers = new Headers();
+    headers.set("Content-Type", mime);
+    headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
+    const cl = sizeHeader || fileRes.headers.get("content-length");
+    if (cl) headers.set("Content-Length", cl);
+    headers.set("Cache-Control", "no-store");
+    return new NextResponse(fileRes.body, { status: 200, headers });
   }
 
-  const safeName = (filename || "app.apk").replace(/["\r\n]+/g, "_");
+  const fileRes = await filePromise;
+  if (!fileRes.ok || !fileRes.body) {
+    return NextResponse.json({ error: "Download failed." }, { status: fileRes.status === 404 ? 404 : 502 });
+  }
+  const safeName = filename.replace(/["\r\n]+/g, "_");
   const headers = new Headers();
-  headers.set("Content-Type", mime);
+  headers.set("Content-Type", fileRes.headers.get("content-type") || mime);
+  if (filename.toLowerCase().endsWith(".apk")) {
+    headers.set("Content-Type", "application/vnd.android.package-archive");
+  }
   headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
-  if (meta?.size) headers.set("Content-Length", String(meta.size));
+  const cl = fileRes.headers.get("content-length");
+  if (cl) headers.set("Content-Length", cl);
   headers.set("Cache-Control", "no-store");
   return new NextResponse(fileRes.body, { status: 200, headers });
 }
