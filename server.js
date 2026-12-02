@@ -33,6 +33,13 @@ function syncGit() {
 }
 
 function linkPrisma() {
+  if (fs.existsSync("prisma/zb-client")) {
+    fs.mkdirSync("node_modules/.prisma/client", { recursive: true });
+    for (const f of fs.readdirSync("prisma/zb-client")) {
+      fs.copyFileSync(path.join("prisma/zb-client", f), path.join("node_modules/.prisma/client", f));
+    }
+    console.log("ZB_CLIENT_COPIED");
+  }
   if (!fs.existsSync(".zb_prisma_ok")) {
     spawnSync("/usr/local/bin/node", ["node_modules/@prisma/engines/scripts/postinstall.js"], { stdio: "inherit" });
     const r = spawnSync("/usr/local/bin/node", ["node_modules/prisma/build/index.js", "generate"], { stdio: "inherit" });
