@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Upload,
   Trash2,
@@ -14,6 +14,7 @@ import {
   PlaySquare,
   Download,
   Save,
+  Search,
 } from "lucide-react";
 import { api, cardCls } from "./shared";
 
@@ -69,6 +70,7 @@ export default function ApkStoreTab() {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [drive, setDrive] = useState<DriveStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [deletingAll, setDeletingAll] = useState(false);
@@ -111,6 +113,14 @@ export default function ApkStoreTab() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)
+    );
+  }, [items, query]);
 
   const refreshFiles = async () => {
     const [fd, gd] = await Promise.all([
@@ -292,6 +302,7 @@ export default function ApkStoreTab() {
         </div>
       )}
 
+      {/* Premium Dark-Glass Google Drive Card */}
       <div className="relative overflow-hidden rounded-[26px] border border-white/15 bg-gradient-to-br from-[#0f172a] via-[#131b35] to-[#1e1035] p-5 text-white shadow-xl">
         <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-500/20 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-emerald-500/15 blur-2xl" />
@@ -386,18 +397,21 @@ export default function ApkStoreTab() {
         )}
       </div>
 
+      {/* Uploaded APKs & Files Vault */}
       {files.length > 0 && (
         <div className={cardCls}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h4 className="flex items-center gap-2 text-sm font-extrabold text-ink">
-              <FileArchive className="h-4 w-4 text-magenta" />
-              Uploaded APKs & Files ({files.length})
+              <span className="grid h-7 w-7 place-items-center rounded-xl bg-lav text-magenta">
+                <FileArchive className="h-4 w-4" />
+              </span>
+              Uploaded APKs &amp; Files ({files.length})
             </h4>
             <button
               type="button"
               disabled={deletingAll}
               onClick={() => void deleteAllFiles()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-600 hover:bg-rose-100 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-extrabold text-rose-600 transition hover:bg-rose-100 disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
               {deletingAll ? "Deleting..." : "Delete All"}
@@ -405,17 +419,27 @@ export default function ApkStoreTab() {
           </div>
           <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {files.map((f) => (
-              <div key={f.id || f.name} className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
+              <div
+                key={f.id || f.name}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-lav-soft/45 px-3.5 py-2.5 transition hover:border-magenta/35"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-extrabold text-ink">{f.name}</p>
-                  <p className="text-[11px] text-muted">
-                    {fmtMB(f.size)}{f.folderName ? ` · 📁 ${f.folderName}` : ""} · {f.id ? "Google Drive" : "Local"}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate text-xs font-extrabold text-ink">{f.name}</p>
+                    {f.folderName && (
+                      <span className="rounded-full bg-lav px-2 py-0.5 text-[10px] font-bold text-magenta">
+                        📁 {f.folderName}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[11px] font-medium text-muted">
+                    {fmtMB(f.size)} · {f.id ? "Google Drive" : "Local Server"}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void deleteFile(f)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-600"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-xs transition hover:bg-rose-600"
                 >
                   <Trash2 className="h-3 w-3" /> Delete
                 </button>
@@ -425,16 +449,32 @@ export default function ApkStoreTab() {
         </div>
       )}
 
+      {/* APK Store & Setup Manager */}
       <div className={cardCls}>
-        <h4 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-ink">
-          <FolderOpen className="h-4 w-4 text-magenta" />
-          APK Store & Setup Manager ({items.length})
-        </h4>
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          <h4 className="flex items-center gap-2 text-sm font-extrabold text-ink">
+            <span className="grid h-7 w-7 place-items-center rounded-xl bg-lav text-magenta">
+              <FolderOpen className="h-4 w-4" />
+            </span>
+            APK Store &amp; Setup Manager ({items.length})
+          </h4>
+          <div className="relative w-full sm:w-60">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              placeholder="Search product..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full rounded-full border border-line bg-lav-soft/60 py-1.5 pl-8 pr-3 text-xs font-semibold text-ink outline-none focus:border-magenta"
+            />
+          </div>
+        </div>
+
         {loading ? (
-          <p className="py-6 text-center text-xs text-muted">Loading products...</p>
+          <p className="py-8 text-center text-xs font-semibold text-muted">Loading products...</p>
         ) : (
-          <div className="space-y-3">
-            {items.map((prod) => {
+          <div className="space-y-3.5">
+            {filteredItems.map((prod) => {
               const prodFiles = files.filter(
                 (f) => f.folderName && f.folderName.toLowerCase() === prod.name.trim().toLowerCase()
               );
@@ -446,63 +486,53 @@ export default function ApkStoreTab() {
               return (
                 <div
                   key={prod.id}
-                  className="space-y-3 rounded-2xl border border-line bg-lav-soft/40 p-3.5"
+                  className="space-y-3 rounded-[22px] border border-line bg-gradient-to-b from-white to-lav-soft/50 p-4 shadow-xs transition hover:border-magenta/40"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex min-w-48 flex-1 items-center gap-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={prod.image} alt={prod.name} className="h-11 w-11 rounded-xl object-cover" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-extrabold text-ink">{prod.name}</p>
-                          {prodFiles.length > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
-                              <CheckCircle2 className="h-3 w-3" />
-                              {prodFiles.length} Drive APK{prodFiles.length > 1 ? "s" : ""}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] font-semibold uppercase text-muted">{prod.category}</p>
-                        {msgs[prod.id] && (
-                          <p className="mt-0.5 text-[11px] font-bold text-magenta">{msgs[prod.id]}</p>
+                  {/* Header Row */}
+                  <div className="flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={prod.image}
+                      alt={prod.name}
+                      className="h-12 w-12 shrink-0 rounded-2xl border border-line object-cover shadow-xs"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-sm font-extrabold text-ink">{prod.name}</p>
+                        {prodFiles.length > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                            <CheckCircle2 className="h-3 w-3" />
+                            {prodFiles.length} APK{prodFiles.length > 1 ? "s" : ""}
+                          </span>
                         )}
                       </div>
+                      <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+                        {prod.category}
+                      </p>
+                      {msgs[prod.id] && (
+                        <p className="mt-0.5 text-[11px] font-extrabold text-magenta">{msgs[prod.id]}</p>
+                      )}
                     </div>
-
-                    <label className="btn-gradient inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold">
-                      <Upload className="h-3.5 w-3.5" />
-                      {uploadingId === prod.id ? "Uploading..." : "Upload APK(s)"}
-                      <input
-                        type="file"
-                        multiple
-                        accept=".apk,.zip,.rar,.7z,.exe,.ipa,.obb"
-                        className="hidden"
-                        disabled={uploadingId === prod.id}
-                        onChange={(e) => {
-                          if (e.target.files && e.target.files.length > 0) {
-                            void uploadToDrive(prod, e.target.files);
-                          }
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
                   </div>
 
+                  {/* Per-product Drive files */}
                   {prodFiles.length > 0 && (
-                    <div className="space-y-1.5 rounded-xl border border-line bg-white/80 p-2.5">
+                    <div className="space-y-1.5 rounded-2xl border border-sky-400/20 bg-[#0d1829] p-2.5 text-white">
                       {prodFiles.map((f) => (
                         <div
                           key={f.id || f.name}
-                          className="flex items-center justify-between gap-2 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-sky-400/15 bg-[#132238] px-3 py-2 text-xs"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="truncate font-bold text-ink">{f.name}</p>
-                            <p className="text-[10px] text-muted">{fmtMB(f.size)} · Google Drive</p>
+                            <p className="truncate font-extrabold text-sky-300">{f.name}</p>
+                            <p className="text-[10px] font-semibold text-slate-400">
+                              {fmtMB(f.size)} · Google Drive
+                            </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => void deleteFile(f)}
-                            className="rounded-lg bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                            className="rounded-lg border border-rose-500/35 bg-rose-500/15 p-1.5 text-rose-400 transition hover:bg-rose-500/30"
                             title="Delete file"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -512,6 +542,7 @@ export default function ApkStoreTab() {
                     </div>
                   )}
 
+                  {/* Setup Video & Custom APK URL */}
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-rose-600">
@@ -536,7 +567,7 @@ export default function ApkStoreTab() {
                       </label>
                       <input
                         type="text"
-                        placeholder="Paste link or upload APK(s) above"
+                        placeholder="Paste link or upload APK(s) below"
                         value={curLinks.apk}
                         onChange={(e) =>
                           setLinks((prev) => ({
@@ -549,12 +580,30 @@ export default function ApkStoreTab() {
                     </div>
                   </div>
 
-                  <div className="flex justify-end">
+                  {/* Clean Action Bar (Never clipped on mobile) */}
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                    <label className="btn-gradient inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold shadow-sm">
+                      <Upload className="h-3.5 w-3.5" />
+                      {uploadingId === prod.id ? "Uploading..." : "Upload APK(s)"}
+                      <input
+                        type="file"
+                        multiple
+                        accept=".apk,.zip,.rar,.7z,.exe,.ipa,.obb"
+                        className="hidden"
+                        disabled={uploadingId === prod.id}
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files.length > 0) {
+                            void uploadToDrive(prod, e.target.files);
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
                     <button
                       type="button"
                       disabled={savingId === prod.id}
                       onClick={() => void saveLinks(prod)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-purple-600 px-4 py-1.5 text-xs font-extrabold text-white shadow hover:bg-purple-700 disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-purple-600 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-purple-700 disabled:opacity-60"
                     >
                       <Save className="h-3.5 w-3.5" />
                       {savingId === prod.id ? "Saving..." : "Save Links"}
