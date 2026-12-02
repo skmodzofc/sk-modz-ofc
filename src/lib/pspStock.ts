@@ -24,7 +24,7 @@ async function fetchOnePortalStock(srv: 1 | 2 | 3 | 4 | 5, cfg: Record<string, s
     const u = new URL(base);
     if (base.includes("licensemanager.site") || base.includes("/api/v1/")) {
       const res = await fetch(`${u.origin}/api/v1/catalog.php`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
+        headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", Accept: "application/json" },
         signal: AbortSignal.timeout(2500),
         cache: "no-store",
       });
@@ -40,7 +40,7 @@ async function fetchOnePortalStock(srv: 1 | 2 | 3 | 4 | 5, cfg: Record<string, s
     } else if (!base.includes("keymanager.shop")) {
       const dir = u.pathname.replace(/\/[^/]*$/, "");
       const res = await fetch(`${u.origin}${dir}/products.php`, {
-        headers: { "X-API-Token": apiKey },
+        headers: { "X-API-Token": apiKey, "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", Accept: "application/json" },
         signal: AbortSignal.timeout(2500),
         cache: "no-store",
       });

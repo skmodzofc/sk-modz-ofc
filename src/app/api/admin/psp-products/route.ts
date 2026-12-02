@@ -94,6 +94,8 @@ async function fetchCandidates(urls: string[], apiKey: string, server: 1 | 2 | 3
           method,
           headers: {
             "X-API-Token": apiKey,
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+            Accept: "application/json",
             Authorization: `Bearer ${apiKey}`,
             ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
           },

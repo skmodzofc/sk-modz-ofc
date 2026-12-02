@@ -44,8 +44,8 @@ export async function pspGenerateKey(
     const res = await fetch(genUrl, {
       method: "POST",
       headers: isKm || isLm
-        ? { "Content-Type": "application/x-www-form-urlencoded", "X-API-Token": apiKey }
-        : { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, "X-API-Token": apiKey },
+        ? { "Content-Type": "application/x-www-form-urlencoded", "X-API-Token": apiKey, "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", Accept: "application/json" }
+        : { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, "X-API-Token": apiKey, "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", Accept: "application/json" },
       body: isKm
         ? new URLSearchParams({ plan_id: pspProductId, quantity: "1" }).toString()
         : isLm
@@ -87,12 +87,12 @@ export async function pspBalance(server: 1 | 2 | 3 | 4 | 5 = 1): Promise<number 
     const res = await fetch(
       isKm ? kmUrl : balUrl,
       isLmSite
-        ? { method: "GET", headers: { Authorization: `Bearer ${apiKey}` }, cache: "no-store" }
+        ? { method: "GET", headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", Accept: "application/json" }, cache: "no-store" }
         : isKm || isLm
-        ? { method: "GET", headers: { "X-API-Token": apiKey }, cache: "no-store" }
+        ? { method: "GET", headers: { "X-API-Token": apiKey, "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", Accept: "application/json" }, cache: "no-store" }
         : {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, "X-API-Token": apiKey },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, "X-API-Token": apiKey, "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", Accept: "application/json" },
             body: JSON.stringify({ api_key: apiKey }),
             cache: "no-store",
           }
