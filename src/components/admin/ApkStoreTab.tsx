@@ -432,30 +432,27 @@ export default function ApkStoreTab() {
         </div>
       )}
 
-      {/* Premium Dark-Glass Google Drive Card */}
-      <div className="relative overflow-hidden rounded-[26px] border border-white/15 bg-gradient-to-br from-[#0f172a] via-[#131b35] to-[#1e1035] p-5 text-white shadow-xl">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-500/20 blur-2xl" />
-        <div className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-emerald-500/15 blur-2xl" />
-
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
+      {/* Clean White-Glass Google Drive Card */}
+      <div className={cardCls}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white shadow-lg">
+            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-line bg-lav-soft shadow-xs">
               <DriveLogo />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-extrabold tracking-tight text-white">Google Drive Vault</h3>
+                <h3 className="text-base font-extrabold tracking-tight text-ink">Google Drive Vault</h3>
                 {drive?.connected ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/40">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> CONNECTED
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> CONNECTED
                   </span>
                 ) : (
-                  <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 ring-1 ring-amber-400/40">
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-700 ring-1 ring-amber-200">
                     NOT CONNECTED
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 truncate text-xs text-slate-300">
+              <p className="mt-0.5 truncate text-xs font-medium text-muted">
                 {drive?.connected
                   ? `${drive.email || "Google Drive"} · Multi-APK Per-Product Folders`
                   : "Connect Google Drive to store multiple APKs per product."}
@@ -469,14 +466,14 @@ export default function ApkStoreTab() {
                 <button
                   type="button"
                   onClick={() => void refreshFiles()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur hover:bg-white/20"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-lav-soft px-3.5 py-1.5 text-xs font-bold text-ink transition hover:border-magenta"
                 >
                   <RefreshCw className="h-3.5 w-3.5" /> Refresh
                 </button>
                 <button
                   type="button"
                   onClick={() => setAskDisconnect(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-500/20 px-3.5 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-100"
                 >
                   <Unplug className="h-3.5 w-3.5" /> Disconnect
                 </button>
@@ -484,7 +481,7 @@ export default function ApkStoreTab() {
             ) : (
               <a
                 href="/api/admin/gdrive/auth"
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-sky-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg"
+                className="btn-gradient inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold shadow-sm"
               >
                 Connect Google Drive
               </a>
@@ -493,22 +490,22 @@ export default function ApkStoreTab() {
         </div>
 
         {drive?.connected && (drive.limit ?? 0) > 0 && (
-          <div className="relative mt-4 rounded-2xl border border-white/10 bg-black/30 p-3.5 backdrop-blur">
-            <div className="mb-2 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-white/5 px-2 py-1.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Used</p>
-                <p className="text-xs font-extrabold text-sky-300">{fmtGB(drive.usage)}</p>
+          <div className="mt-4 rounded-2xl border border-line bg-lav-soft/60 p-3.5">
+            <div className="mb-2.5 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-line/80 bg-white px-2 py-2">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-muted">Used</p>
+                <p className="text-xs font-extrabold text-sky-600">{fmtGB(drive.usage)}</p>
               </div>
-              <div className="rounded-xl bg-white/5 px-2 py-1.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Free</p>
-                <p className="text-xs font-extrabold text-emerald-300">{fmtGB(drive.free)}</p>
+              <div className="rounded-xl border border-line/80 bg-white px-2 py-2">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-muted">Free</p>
+                <p className="text-xs font-extrabold text-emerald-600">{fmtGB(drive.free)}</p>
               </div>
-              <div className="rounded-xl bg-white/5 px-2 py-1.5">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Total</p>
-                <p className="text-xs font-extrabold text-white">{fmtGB(drive.limit)}</p>
+              <div className="rounded-xl border border-line/80 bg-white px-2 py-2">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-muted">Total</p>
+                <p className="text-xs font-extrabold text-ink">{fmtGB(drive.limit)}</p>
               </div>
             </div>
-            <div className="h-3 w-full overflow-hidden rounded-full bg-white/10 p-0.5">
+            <div className="h-3 w-full overflow-hidden rounded-full bg-white p-0.5 ring-1 ring-line">
               <div
                 className="h-full rounded-full transition-all duration-500"
                 style={{
@@ -519,9 +516,9 @@ export default function ApkStoreTab() {
                 }}
               />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold text-muted">
               <span>SK MODZ Drive (G:)</span>
-              <span className={isLow ? "text-rose-400" : "text-emerald-300"}>{pct}% used</span>
+              <span className={isLow ? "text-rose-600" : "text-emerald-600"}>{pct}% used</span>
             </div>
           </div>
         )}

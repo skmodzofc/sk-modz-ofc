@@ -119,10 +119,10 @@ export default function NeonUsageCard() {
   const lastPt = pts[pts.length - 1];
 
   return (
-    <div className={`${cardCls} relative mt-6 overflow-hidden border border-fuchsia-500/25 bg-gradient-to-br from-[#0e071f] via-[#190c36] to-[#081a2d] text-white shadow-[0_20px_50px_-15px_rgba(168,85,247,0.45)]`}>
+    <div className={`${cardCls} relative mt-6 overflow-hidden border border-line bg-white text-ink shadow-sm`}>
       {/* Ambient glows */}
-      <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-fuchsia-600/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-12 -left-12 h-40 w-40 rounded-full bg-cyan-500/20 blur-3xl" />
+      <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-fuchsia-400/10 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-12 -left-12 h-40 w-40 rounded-full bg-cyan-400/10 blur-3xl" />
 
       {/* Header + Big Turbo Fan */}
       <div className="relative flex flex-wrap items-center justify-between gap-3">
@@ -138,14 +138,14 @@ export default function NeonUsageCard() {
           </button>
           <div>
             <div className="flex items-center gap-1.5">
-              <h3 className="text-sm font-black tracking-tight text-white">Neon Turbo Engine</h3>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/30">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              <h3 className="text-sm font-black tracking-tight text-ink">Neon Turbo Engine</h3>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
                 LIVE
               </span>
             </div>
-            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-cyan-200/80">
-              <Sparkles className="h-3 w-3 text-fuchsia-400" />
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-muted">
+              <Sparkles className="h-3 w-3 text-magenta" />
               {cleanMsg}
             </p>
           </div>
@@ -155,7 +155,7 @@ export default function NeonUsageCard() {
           <button
             type="button"
             onClick={() => setLimitMb((v) => (v === 1024 ? 512 : 1024))}
-            className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-extrabold text-purple-100 backdrop-blur transition hover:border-cyan-400/50"
+            className="rounded-full border border-line bg-lav-soft px-3 py-1 text-[11px] font-extrabold text-ink transition hover:border-magenta"
           >
             {limitMb === 1024 ? "1 GB = 100%" : "512 MB"}
           </button>
@@ -163,7 +163,7 @@ export default function NeonUsageCard() {
             type="button"
             onClick={load}
             disabled={loading}
-            className="grid h-8 w-8 place-items-center rounded-full border border-white/15 bg-white/10 text-cyan-300 transition hover:bg-white/20"
+            className="grid h-8 w-8 place-items-center rounded-full border border-line bg-lav-soft text-magenta transition hover:bg-lav"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -171,22 +171,22 @@ export default function NeonUsageCard() {
       </div>
 
       {/* Main Telemetry Box */}
-      <div className="relative mt-4 rounded-2xl border border-white/10 bg-black/35 p-4 backdrop-blur-md">
+      <div className="relative mt-4 rounded-2xl border border-line bg-lav-soft/60 p-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="flex items-center gap-1 text-[10px] font-extrabold tracking-widest text-fuchsia-300">
+            <p className="flex items-center gap-1 text-[10px] font-extrabold tracking-widest text-magenta">
               <Database className="h-3 w-3" /> USED STORAGE
             </p>
-            <p className="mt-0.5 text-3xl font-black tracking-tight text-white">
+            <p className="mt-0.5 text-3xl font-black tracking-tight text-ink">
               {usedStr}%{" "}
-              <span className="text-xs font-bold text-fuchsia-300">({fmtBytes(totalBytes)})</span>
+              <span className="text-xs font-bold text-magenta">({fmtBytes(totalBytes)})</span>
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] font-extrabold tracking-widest text-emerald-300">AVAILABLE FREE</p>
-            <p className="mt-0.5 text-xl font-black text-emerald-400">
+            <p className="text-[10px] font-extrabold tracking-widest text-emerald-700">AVAILABLE FREE</p>
+            <p className="mt-0.5 text-xl font-black text-emerald-600">
               {freeStr}%{" "}
-              <span className="text-xs font-bold text-emerald-200/80">
+              <span className="text-xs font-bold text-emerald-600">
                 ({fmtBytes(Math.max(0, limitBytes - totalBytes))})
               </span>
             </p>
@@ -194,7 +194,7 @@ export default function NeonUsageCard() {
         </div>
 
         {/* 100% Dual-Segment Glowing Bar */}
-        <div className="mt-3 flex h-3.5 w-full overflow-hidden rounded-full bg-emerald-500/15 p-0.5 ring-1 ring-white/10">
+        <div className="mt-3 flex h-3.5 w-full overflow-hidden rounded-full bg-white p-0.5 ring-1 ring-line">
           <div
             className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 via-purple-400 to-cyan-400 shadow-[0_0_14px_rgba(217,70,239,0.85)] transition-all duration-700"
             style={{ width: `${Math.max(usedPct, totalBytes > 0 ? 3.5 : 0)}%` }}
@@ -202,7 +202,7 @@ export default function NeonUsageCard() {
         </div>
 
         {/* Smooth Animated Market Wave + Equalizer Bars */}
-        <div className="mt-3.5 overflow-hidden rounded-xl border border-white/10 bg-[#070314]/90 pt-2">
+        <div className="mt-3.5 overflow-hidden rounded-xl border border-line bg-white pt-2">
           <svg viewBox={`0 0 ${W} ${H}`} className="h-28 w-full">
             <defs>
               <linearGradient id="waveArea" x1="0" y1="0" x2="0" y2="1">
@@ -217,7 +217,7 @@ export default function NeonUsageCard() {
               </linearGradient>
             </defs>
             {[24, 52, 80].map((gy) => (
-              <line key={gy} x1="0" y1={gy} x2={W} y2={gy} stroke="rgba(255,255,255,0.06)" strokeDasharray="3 4" />
+              <line key={gy} x1="0" y1={gy} x2={W} y2={gy} stroke="rgba(124,58,237,0.10)" strokeDasharray="3 4" />
             ))}
             {pts.map(([x, y], i) => (
               <line
@@ -247,13 +247,13 @@ export default function NeonUsageCard() {
         {tables.map((t) => {
           const barW = Math.max(8, Math.round((t.bytes / maxB) * 100));
           return (
-            <div key={t.name} className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 backdrop-blur-sm">
+            <div key={t.name} className="rounded-xl border border-line bg-lav-soft/45 px-3 py-2">
               <div className="flex items-center justify-between gap-1 text-[11px]">
-                <span className="truncate font-extrabold text-white">{t.name}</span>
-                <span className="shrink-0 font-mono font-bold text-cyan-300">{fmtBytes(t.bytes)}</span>
+                <span className="truncate font-extrabold text-ink">{t.name}</span>
+                <span className="shrink-0 font-mono font-bold text-magenta">{fmtBytes(t.bytes)}</span>
               </div>
               <div className="mt-1.5 flex items-center gap-2">
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+                <div className="h-1 flex-1 overflow-hidden rounded-full bg-white">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-cyan-400"
                     style={{ width: `${barW}%` }}
