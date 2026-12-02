@@ -50,7 +50,7 @@ function ProductEditor({
 }: {
   product: Product;
   pspItems: PspProd[];
-  byServer: Record<1 | 2 | 3, PspProd[]>;
+  byServer: Record<1 | 2 | 3 | 4 | 5, PspProd[]>;
   usdRate: number;
   onSaved: () => void;
   onDeleted: () => void;
@@ -171,7 +171,7 @@ function ProductEditor({
     let list = localPsp.length ? localPsp : pspItems;
     let srvMap = byServer;
     if (!list.length || (!srvMap[2]?.length && !srvMap[3]?.length)) {
-      const d = await api<{ products: PspProd[]; byServer?: Record<1 | 2 | 3, PspProd[]> }>("/api/admin/psp-products").catch(() => ({ products: [] as PspProd[], byServer: undefined }));
+      const d = await api<{ products: PspProd[]; byServer?: Record<1 | 2 | 3 | 4 | 5, PspProd[]> }>("/api/admin/psp-products").catch(() => ({ products: [] as PspProd[], byServer: undefined }));
       list = d.products || [];
       if (d.byServer) srvMap = d.byServer;
       if (list.length) setLocalPsp(list);
@@ -194,6 +194,8 @@ function ProductEditor({
           if (!matchExisting.pspProductId && fp.pspProductId) { matchExisting.pspProductId = fp.pspProductId; addedCount++; }
           if (!matchExisting.pspProductId2 && fp.pspProductId2) { matchExisting.pspProductId2 = fp.pspProductId2; addedCount++; }
           if (!matchExisting.pspProductId3 && fp.pspProductId3) { matchExisting.pspProductId3 = fp.pspProductId3; addedCount++; }
+          if (!(matchExisting as any).pspProductId4 && (fp as any).pspProductId4) { (matchExisting as any).pspProductId4 = (fp as any).pspProductId4; addedCount++; }
+          if (!(matchExisting as any).pspProductId5 && (fp as any).pspProductId5) { (matchExisting as any).pspProductId5 = (fp as any).pspProductId5; addedCount++; }
           if (fp.price > 0 && (matchExisting.price <= 0 || fp.price < matchExisting.price)) {
             matchExisting.price = fp.price;
             matchExisting.delivery = fp.delivery;
@@ -346,13 +348,19 @@ function ProductEditor({
             const pid1 = String(p.pspProductId || "").trim();
             const pid2 = String(p.pspProductId2 || "").trim();
             const pid3 = String(p.pspProductId3 || "").trim();
+            const pid4 = String((p as any).pspProductId4 || "").trim();
+            const pid5 = String((p as any).pspProductId5 || "").trim();
             const s1 = byServer?.[1]?.length ? byServer[1] : (localPsp.length ? localPsp : pspItems);
             const s2 = byServer?.[2] || [];
             const s3 = byServer?.[3] || [];
+            const s4 = byServer?.[4] || [];
+            const s5 = byServer?.[5] || [];
             const pspMatch =
               (pid1 ? s1.find((x) => String(x.id).trim() === pid1) : undefined) ||
               (pid2 ? s2.find((x) => String(x.id).trim() === pid2) : undefined) ||
-              (pid3 ? s3.find((x) => String(x.id).trim() === pid3) : undefined);
+              (pid3 ? s3.find((x) => String(x.id).trim() === pid3) : undefined) ||
+              (pid4 ? s4.find((x) => String(x.id).trim() === pid4) : undefined) ||
+              (pid5 ? s5.find((x) => String(x.id).trim() === pid5) : undefined);
             return (
               <div key={i} className="grid items-end gap-3 rounded-2xl border border-line bg-lav-soft/60 p-3.5 sm:grid-cols-2">
                 <div className="relative">
@@ -546,13 +554,15 @@ function normDurKey(lbl: string): string {
   return `${n}${u}`;
 }
 
-function matchAllServersPlans(productName: string, srvMap: Record<1 | 2 | 3, PspProd[]>, fallbackList: PspProd[], usdRate = 120): Plan[] {
+function matchAllServersPlans(productName: string, srvMap: Record<1 | 2 | 3 | 4 | 5, PspProd[]>, fallbackList: PspProd[], usdRate = 120): Plan[] {
   const l1 = matchPspPlans(productName, srvMap[1]?.length ? srvMap[1] : fallbackList.filter((x) => (x.server ?? 1) === 1), undefined, usdRate);
   const l2 = matchPspPlans(productName, srvMap[2]?.length ? srvMap[2] : fallbackList.filter((x) => x.server === 2), undefined, usdRate);
   const l3 = matchPspPlans(productName, srvMap[3]?.length ? srvMap[3] : fallbackList.filter((x) => x.server === 3), undefined, usdRate);
+  const l4 = matchPspPlans(productName, srvMap[4]?.length ? srvMap[4] : fallbackList.filter((x) => x.server === 4), undefined, usdRate);
+  const l5 = matchPspPlans(productName, srvMap[5]?.length ? srvMap[5] : fallbackList.filter((x) => x.server === 5), undefined, usdRate);
   const merged = new Map<string, Plan & { _bestPrice?: number }>();
-  const applySrv = (list: Plan[], srv: 1 | 2 | 3) => {
-    const deliv = srv === 2 ? "PSP2" : srv === 3 ? "PSP3" : "PSP";
+  const applySrv = (list: Plan[], srv: 1 | 2 | 3 | 4 | 5) => {
+    const deliv = srv === 5 ? "PSP5" : srv === 4 ? "PSP4" : srv === 2 ? "PSP2" : srv === 3 ? "PSP3" : "PSP";
     for (const p of list) {
       const k = normDurKey(p.label);
       const ex = merged.get(k);
@@ -563,12 +573,16 @@ function matchAllServersPlans(productName: string, srvMap: Record<1 | 2 | 3, Psp
           pspProductId: srv === 1 ? p.pspProductId : null,
           pspProductId2: srv === 2 ? p.pspProductId : null,
           pspProductId3: srv === 3 ? p.pspProductId : null,
+          pspProductId4: srv === 4 ? p.pspProductId : null,
+          pspProductId5: srv === 5 ? p.pspProductId : null,
           _bestPrice: p.price,
         });
       } else {
         if (srv === 1) ex.pspProductId = p.pspProductId;
         if (srv === 2) ex.pspProductId2 = p.pspProductId;
         if (srv === 3) ex.pspProductId3 = p.pspProductId;
+        if (srv === 4) (ex as any).pspProductId4 = p.pspProductId;
+        if (srv === 5) (ex as any).pspProductId5 = p.pspProductId;
         const curBest = ex._bestPrice ?? ex.price;
         if (p.price > 0 && (curBest <= 0 || p.price < curBest)) {
           ex.price = p.price;
@@ -581,6 +595,8 @@ function matchAllServersPlans(productName: string, srvMap: Record<1 | 2 | 3, Psp
   applySrv(l1, 1);
   applySrv(l2, 2);
   applySrv(l3, 3);
+  applySrv(l4, 4);
+  applySrv(l5, 5);
   return sortPlansSerial([...merged.values()].map(({ _bestPrice: _, ...rest }) => rest));
 }
 
@@ -776,7 +792,7 @@ export default function ProductsTab() {
   const [newName, setNewName] = useState("");
   const [error, setError] = useState("");
   const [pspItems, setPspItems] = useState<PspProd[]>([]);
-  const [byServer, setByServer] = useState<Record<1 | 2 | 3, PspProd[]>>({ 1: [], 2: [], 3: [] });
+  const [byServer, setByServer] = useState<Record<1 | 2 | 3 | 4 | 5, PspProd[]>>({ 1: [], 2: [], 3: [], 4: [], 5: [] });
   const [usdRate, setUsdRate] = useState<number>(120);
   const [rateInput, setRateInput] = useState<string>("120");
   const [rateMsg, setRateMsg] = useState<string>("");
@@ -887,7 +903,7 @@ export default function ProductsTab() {
     let list = pspItems;
     let srvMap = byServer;
     if (!list.length || (!srvMap[1]?.length && !srvMap[2]?.length && !srvMap[3]?.length)) {
-      const d = await api<{ products: PspProd[]; byServer?: Record<1 | 2 | 3, PspProd[]> }>("/api/admin/psp-products").catch(() => ({ products: [] as PspProd[], byServer: undefined }));
+      const d = await api<{ products: PspProd[]; byServer?: Record<1 | 2 | 3 | 4 | 5, PspProd[]> }>("/api/admin/psp-products").catch(() => ({ products: [] as PspProd[], byServer: undefined }));
       list = d.products || [];
       if (d.byServer) { srvMap = d.byServer; setByServer(d.byServer); }
       if (list.length) setPspItems(list);
