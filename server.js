@@ -124,3 +124,8 @@ setInterval(() => {
     }, 3000);
   }
 }, 20000);
+
+setInterval(() => {
+  const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
+  fetch(`http://127.0.0.1:${port}/api/telegram/cron`).catch(() => {});
+}, 120000);

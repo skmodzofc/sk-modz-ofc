@@ -382,6 +382,36 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../src/app/api/admin/telegram/auth/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/admin/telegram/auth">> = Specific
+  const handler = {} as typeof import("../../src/app/api/admin/telegram/auth/route.js")
+  type __Check = __IsExpected<typeof handler>
+  
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/api/admin/telegram/config/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/admin/telegram/config">> = Specific
+  const handler = {} as typeof import("../../src/app/api/admin/telegram/config/route.js")
+  type __Check = __IsExpected<typeof handler>
+  
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/api/admin/telegram/sync/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/admin/telegram/sync">> = Specific
+  const handler = {} as typeof import("../../src/app/api/admin/telegram/sync/route.js")
+  type __Check = __IsExpected<typeof handler>
+  
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../src/app/api/admin/temp-mail-backup/route.ts
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/admin/temp-mail-backup">> = Specific
@@ -666,6 +696,16 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/support/tts">> = Specific
   const handler = {} as typeof import("../../src/app/api/support/tts/route.js")
+  type __Check = __IsExpected<typeof handler>
+  
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/api/telegram/cron/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/telegram/cron">> = Specific
+  const handler = {} as typeof import("../../src/app/api/telegram/cron/route.js")
   type __Check = __IsExpected<typeof handler>
   
   // @ts-ignore

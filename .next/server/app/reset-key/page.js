@@ -5,7 +5,7 @@ R.c("server/chunks/ssr/node_modules_next_dist_compiled_@edge-runtime_cookies_ind
 R.c("server/chunks/ssr/_0ca9mfjo97pky._.js")
 R.c("server/chunks/ssr/node_modules_1sq4ijqxvfwp_._.js")
 R.c("server/chunks/ssr/node_modules_next_dist_0-amwqbrge23p._.js")
-R.c("server/chunks/ssr/[root-of-the-server]__1wtck9cngxs-k._.js")
+R.c("server/chunks/ssr/[root-of-the-server]__0qjuas_re-k_q._.js")
 R.c("server/chunks/ssr/[root-of-the-server]__03br243qsjky3._.js")
 R.c("server/chunks/ssr/node_modules_next_dist_client_components_0wpq8j32_ibz4._.js")
 R.c("server/chunks/ssr/node_modules_next_dist_client_components_builtin_forbidden_0symwr9mbf-fh.js")

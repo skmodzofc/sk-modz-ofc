@@ -19,6 +19,9 @@ import {
   Play,
   XCircle,
   ExternalLink,
+  Bot,
+  Send,
+  Sparkles,
 } from "lucide-react";
 import { api, cardCls } from "./shared";
 
@@ -92,6 +95,19 @@ export default function ApkStoreTab() {
   const [askDisconnect, setAskDisconnect] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [previewProd, setPreviewProd] = useState<ProductItem | null>(null);
+  const [tgConnected, setTgConnected] = useState(false);
+  const [tgEnabled, setTgEnabled] = useState(false);
+  const [tgApiId, setTgApiId] = useState("");
+  const [tgApiHash, setTgApiHash] = useState("");
+  const [tgPhone, setTgPhone] = useState("");
+  const [tgCode, setTgCode] = useState("");
+  const [tg2fa, setTg2fa] = useState("");
+  const [tgStep, setTgStep] = useState<"idle" | "code">("idle");
+  const [tgBusy, setTgBusy] = useState(false);
+  const [tgMsg, setTgMsg] = useState("");
+  const [tgChannels, setTgChannels] = useState<Record<number, string>>({});
+  const [tgLogs, setTgLogs] = useState<Array<{ time: string; msg: string }>>([]);
+  const [syncingId, setSyncingId] = useState<number | "all" | null>(null);
 
   const pausedRef = useRef(false);
   const cancelledRef = useRef(false);
@@ -113,16 +129,36 @@ export default function ApkStoreTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [pd, fd, gd] = await Promise.all([
+      const [pd, fd, gd, tc] = await Promise.all([
         api<{ products: ProductItem[] }>("/api/admin/products"),
         api<{ files: UploadedFile[] }>("/api/admin/uploads").catch(() => ({ files: [] })),
         api<DriveStatus>("/api/admin/gdrive/status").catch(() => ({ connected: false })),
+        api<{
+          connected: boolean;
+          syncEnabled: boolean;
+          apiId: string;
+          channels: Record<string, string>;
+          logs: Array<{ time: string; msg: string }>;
+        }>("/api/admin/telegram/config").catch(() => ({
+          connected: false,
+          syncEnabled: false,
+          apiId: "",
+          channels: {},
+          logs: [],
+        })),
       ]);
       const prods = pd.products || [];
       setItems(prods);
       syncLinks(prods);
       setFiles(fd.files || []);
       setDrive(gd);
+      setTgConnected(Boolean(tc.connected));
+      setTgEnabled(Boolean(tc.syncEnabled));
+      if (tc.apiId) setTgApiId(tc.apiId);
+      const chMap: Record<number, string> = {};
+      for (const [k, v] of Object.entries(tc.channels || {})) chMap[Number(k)] = v;
+      setTgChannels(chMap);
+      setTgLogs(tc.logs || []);
     } finally {
       setLoading(false);
     }
@@ -455,6 +491,80 @@ export default function ApkStoreTab() {
     }
   };
 
+  const sendTgCode = async () => {
+    setTgBusy(true);
+    setTgMsg("");
+    try {
+      const r = await api<{ ok: boolean }>("/api/admin/telegram/auth", {
+        method: "POST",
+        body: { action: "send_code", apiId: tgApiId, apiHash: tgApiHash, phone: tgPhone },
+      });
+      if (r.ok) {
+        setTgStep("code");
+        setTgMsg("OTP sent to your Telegram app!");
+      }
+    } catch (e) {
+      setTgMsg(e instanceof Error ? e.message : "Failed to send OTP");
+    } finally {
+      setTgBusy(false);
+    }
+  };
+
+  const verifyTgCode = async () => {
+    setTgBusy(true);
+    setTgMsg("");
+    try {
+      const r = await api<{ ok: boolean; connected: boolean }>("/api/admin/telegram/auth", {
+        method: "POST",
+        body: { action: "verify", apiId: tgApiId, apiHash: tgApiHash, code: tgCode, password: tg2fa },
+      });
+      if (r.connected) {
+        setTgConnected(true);
+        setTgEnabled(true);
+        setTgStep("idle");
+        setTgMsg("Telegram Auto-Sync Connected ✔");
+      }
+    } catch (e) {
+      setTgMsg(e instanceof Error ? e.message : "Verification failed");
+    } finally {
+      setTgBusy(false);
+    }
+  };
+
+  const toggleTgSync = async () => {
+    const next = !tgEnabled;
+    await api("/api/admin/telegram/config", { method: "POST", body: { syncEnabled: next } });
+    setTgEnabled(next);
+  };
+
+  const disconnectTg = async () => {
+    if (!confirm("Disconnect Telegram Auto-Sync?")) return;
+    await api("/api/admin/telegram/config", { method: "DELETE" });
+    setTgConnected(false);
+    setTgEnabled(false);
+  };
+
+  const runTgSync = async (prod?: ProductItem) => {
+    setSyncingId(prod ? prod.id : "all");
+    if (prod) setMsgs((m) => ({ ...m, [prod.id]: "Syncing Telegram & AI status..." }));
+    try {
+      const r = await api<{ ok: boolean; message?: string; results?: string[] }>(
+        "/api/admin/telegram/sync",
+        { method: "POST", body: prod ? { productId: prod.id } : {} }
+      );
+      const summary = r.results?.length ? r.results.join(" · ") : r.message || "Checked — no new updates";
+      if (prod) setMsgs((m) => ({ ...m, [prod.id]: summary }));
+      else setTgMsg(summary);
+      await load();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Sync failed";
+      if (prod) setMsgs((m) => ({ ...m, [prod.id]: msg }));
+      else setTgMsg(msg);
+    } finally {
+      setSyncingId(null);
+    }
+  };
+
   const saveLinks = async (prod: ProductItem) => {
     const cur = links[prod.id] || { video: prod.setupVideoUrl || "", apk: prod.apkFileUrl || "" };
     setSavingId(prod.id);
@@ -466,6 +576,10 @@ export default function ApkStoreTab() {
           setupVideoUrl: cur.video.trim(),
           apkFileUrl: cur.apk.trim(),
         },
+      });
+      await api("/api/admin/telegram/config", {
+        method: "POST",
+        body: { productId: prod.id, channel: (tgChannels[prod.id] || "").trim() },
       });
       setItems((prev) =>
         prev.map((x) =>
@@ -762,6 +876,145 @@ export default function ApkStoreTab() {
         )}
       </div>
 
+      {/* Telegram Auto-Sync & Gemini AI Maintenance Card */}
+      <div className={cardCls}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-line bg-lav-soft text-sky-600">
+              <Bot className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-extrabold text-ink">Telegram Auto-Sync &amp; AI Status</h3>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                    tgConnected ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                  }`}
+                >
+                  {tgConnected ? "CONNECTED" : "NOT CONNECTED"}
+                </span>
+              </div>
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-muted">
+                <Sparkles className="h-3 w-3 text-magenta" /> Auto-uploads channel APKs &amp; AI detects Maintenance/Online
+              </p>
+            </div>
+          </div>
+
+          {tgConnected && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void toggleTgSync()}
+                className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                  tgEnabled
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "border border-line bg-lav-soft text-muted"
+                }`}
+              >
+                Auto-Sync: {tgEnabled ? "ON" : "OFF"}
+              </button>
+              <button
+                type="button"
+                disabled={syncingId === "all"}
+                onClick={() => void runTgSync()}
+                className="btn-gradient inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
+              >
+                <RefreshCw className={`h-3 w-3 ${syncingId === "all" ? "animate-spin" : ""}`} />
+                {syncingId === "all" ? "Syncing..." : "Sync All Now"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void disconnectTg()}
+                className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600"
+              >
+                Disconnect
+              </button>
+            </div>
+          )}
+        </div>
+
+        {!tgConnected && (
+          <div className="mt-3.5 space-y-2.5 rounded-2xl border border-line bg-lav-soft/55 p-3.5">
+            <p className="text-[11px] font-bold text-muted">
+              my.telegram.org থেকে API ID ও API Hash দিয়ে ১ বার লগইন করুন:
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input
+                type="text"
+                placeholder="API ID (e.g. 12345678)"
+                value={tgApiId}
+                onChange={(e) => setTgApiId(e.target.value)}
+                className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
+              />
+              <input
+                type="password"
+                placeholder="API Hash"
+                value={tgApiHash}
+                onChange={(e) => setTgApiHash(e.target.value)}
+                className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
+              />
+              <input
+                type="text"
+                placeholder="Phone (+8801...)"
+                value={tgPhone}
+                onChange={(e) => setTgPhone(e.target.value)}
+                className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
+              />
+            </div>
+            {tgStep === "code" && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  placeholder="Telegram OTP Code"
+                  value={tgCode}
+                  onChange={(e) => setTgCode(e.target.value)}
+                  className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
+                />
+                <input
+                  type="password"
+                  placeholder="2FA Password (if enabled)"
+                  value={tg2fa}
+                  onChange={(e) => setTg2fa(e.target.value)}
+                  className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
+                />
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {tgStep === "idle" ? (
+                <button
+                  type="button"
+                  disabled={tgBusy}
+                  onClick={() => void sendTgCode()}
+                  className="btn-gradient inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
+                >
+                  <Send className="h-3.5 w-3.5" /> {tgBusy ? "Sending..." : "Send OTP"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={tgBusy}
+                  onClick={() => void verifyTgCode()}
+                  className="btn-gradient inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
+                >
+                  {tgBusy ? "Verifying..." : "Verify & Connect"}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tgMsg && <p className="mt-2 text-xs font-bold text-magenta">{tgMsg}</p>}
+        {tgLogs.length > 0 && (
+          <div className="mt-3 max-h-28 space-y-1 overflow-y-auto rounded-xl border border-line bg-lav-soft/45 p-2.5 text-[11px]">
+            {tgLogs.slice(0, 6).map((l, i) => (
+              <p key={i} className="truncate font-semibold text-ink">
+                • {l.msg}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className={cardCls}>
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -929,6 +1182,32 @@ export default function ApkStoreTab() {
                         }
                         className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
                       />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-sky-600">
+                      <Send className="h-3 w-3" /> Official Telegram Channel (Auto APK &amp; AI Status)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="https://t.me/channel_name"
+                        value={tgChannels[prod.id] || ""}
+                        onChange={(e) =>
+                          setTgChannels((prev) => ({ ...prev, [prod.id]: e.target.value }))
+                        }
+                        className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
+                      />
+                      <button
+                        type="button"
+                        disabled={syncingId === prod.id || !(tgChannels[prod.id] || "").trim()}
+                        onClick={() => void runTgSync(prod)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-extrabold text-sky-700 transition hover:bg-sky-100 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${syncingId === prod.id ? "animate-spin" : ""}`} />
+                        Sync
+                      </button>
                     </div>
                   </div>
 

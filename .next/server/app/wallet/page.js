@@ -1,6 +1,6 @@
 var R=require("../../chunks/ssr/[turbopack]_runtime.js")("server/app/wallet/page.js")
 R.c("server/chunks/ssr/_0db3r4aoclbb5._.js")
-R.c("server/chunks/ssr/[root-of-the-server]__04-v_j8cvz2ns._.js")
+R.c("server/chunks/ssr/[root-of-the-server]__16te2-e-i33y3._.js")
 R.c("server/chunks/ssr/src_04pyv_o870mnk._.js")
 R.c("server/chunks/ssr/node_modules_next_dist_esm_build_templates_app-page_00vaw9jq3gzaz.js")
 R.c("server/chunks/ssr/_0ca9mfjo97pky._.js")

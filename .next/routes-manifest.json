@@ -210,6 +210,24 @@
       "namedRegex": "^/api/admin/stock(?:/)?$"
     },
     {
+      "page": "/api/admin/telegram/auth",
+      "regex": "^/api/admin/telegram/auth(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/admin/telegram/auth(?:/)?$"
+    },
+    {
+      "page": "/api/admin/telegram/config",
+      "regex": "^/api/admin/telegram/config(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/admin/telegram/config(?:/)?$"
+    },
+    {
+      "page": "/api/admin/telegram/sync",
+      "regex": "^/api/admin/telegram/sync(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/admin/telegram/sync(?:/)?$"
+    },
+    {
       "page": "/api/admin/temp-mail-backup",
       "regex": "^/api/admin/temp\\-mail\\-backup(?:/)?$",
       "routeKeys": {},
@@ -364,6 +382,12 @@
       "regex": "^/api/support/tts(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/api/support/tts(?:/)?$"
+    },
+    {
+      "page": "/api/telegram/cron",
+      "regex": "^/api/telegram/cron(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/telegram/cron(?:/)?$"
     },
     {
       "page": "/api/temp-mail/forward",
