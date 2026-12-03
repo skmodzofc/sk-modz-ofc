@@ -56,11 +56,7 @@ export function SetupDownloadsModal({
 
   const driveVideo = driveFiles.find((f) => detectFileType(f.name) === "VIDEO");
   const hasCustomVideo = Boolean(setupVideoUrl?.trim());
-  const videoHref = hasCustomVideo
-    ? setupVideoUrl!.trim()
-    : driveVideo
-      ? driveVideo.url
-      : "";
+  const videoHref = hasCustomVideo ? setupVideoUrl!.trim() : "";
 
   const downloadAll = () => {
     if (driveFiles.length === 0) return;
