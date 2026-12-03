@@ -1,5 +1,3 @@
-import { TelegramClient, Api } from "telegram";
-import { StringSession } from "telegram/sessions";
 import { db } from "@/lib/db";
 import { ensureProductFolder, getDriveAccessToken } from "@/lib/gdrive";
 
@@ -134,7 +132,7 @@ export async function syncTelegramChannels(onlyProductId?: number) {
   syncRunning = true;
   const results: string[] = [];
 
-  let client: TelegramClient | null = null;
+  let client: import("telegram").TelegramClient | null = null;
   try {
     const s = await getSettingsMap();
     const apiId = Number(s.tg_api_id || 0);
@@ -161,6 +159,8 @@ export async function syncTelegramChannels(onlyProductId?: number) {
       return { ok: true, results: ["No Telegram channels linked"] };
     }
 
+    const { TelegramClient, Api } = await import("telegram");
+    const { StringSession } = await import("telegram/sessions");
     client = new TelegramClient(new StringSession(session), apiId, apiHash, {
       connectionRetries: 2,
     });
@@ -192,11 +192,11 @@ export async function syncTelegramChannels(onlyProductId?: number) {
 
         for (const msg of freshMsgs) {
           // 1. Check for APK / archive attachment
-          const doc = (msg.media as unknown as { document?: Api.Document })?.document;
+          const doc = (msg.media as unknown as { document?: import('telegram').Api.Document })?.document;
           if (doc && driveToken) {
             const attr = doc.attributes?.find(
-              (a) => a instanceof Api.DocumentAttributeFilename
-            ) as Api.DocumentAttributeFilename | undefined;
+              (a) => a instanceof import('telegram').Api.DocumentAttributeFilename
+            ) as import('telegram').Api.DocumentAttributeFilename | undefined;
             const fileName = attr?.fileName || "";
             const lower = fileName.toLowerCase();
             if (fileName && APK_EXTS.some((ext) => lower.endsWith(ext))) {

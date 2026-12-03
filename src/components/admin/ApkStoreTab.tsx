@@ -495,6 +495,14 @@ export default function ApkStoreTab() {
     }
   };
 
+  const saveTgCreds = async (showSaved = false) => {
+    await api("/api/admin/telegram/config", {
+      method: "POST",
+      body: { apiId: tgApiId, apiHash: tgApiHash, phone: tgPhone },
+    }).catch(() => null);
+    if (showSaved) setTgMsg("API & Phone saved ✔");
+  };
+
   const sendTgCode = async () => {
     await api("/api/admin/telegram/config", {
       method: "POST",
@@ -951,21 +959,21 @@ export default function ApkStoreTab() {
                 type="text"
                 placeholder="API ID (e.g. 12345678)"
                 value={tgApiId}
-                onChange={(e) => setTgApiId(e.target.value)}
+                onChange={(e) => setTgApiId(e.target.value)} onBlur={() => void saveTgCreds(false)}
                 className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
               />
               <input
                 type="password"
                 placeholder="API Hash"
                 value={tgApiHash}
-                onChange={(e) => setTgApiHash(e.target.value)}
+                onChange={(e) => setTgApiHash(e.target.value)} onBlur={() => void saveTgCreds(false)}
                 className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
               />
               <input
                 type="text"
                 placeholder="Phone (+8801...)"
                 value={tgPhone}
-                onChange={(e) => setTgPhone(e.target.value)}
+                onChange={(e) => setTgPhone(e.target.value)} onBlur={() => void saveTgCreds(false)}
                 className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-magenta"
               />
             </div>
@@ -1007,6 +1015,7 @@ export default function ApkStoreTab() {
                   {tgBusy ? "Verifying..." : "Verify & Connect"}
                 </button>
               )}
+              <button type="button" onClick={() => void saveTgCreds(true)} className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-extrabold text-ink hover:border-magenta"><Save className="h-3.5 w-3.5" /> Save API</button>
             </div>
           </div>
         )}

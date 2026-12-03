@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { saveSetting } from "@/lib/tgSync";
+
+async function saveSetting(key: string, value: string) {
+  await db.setting.upsert({
+    where: { key },
+    update: { value },
+    create: { key, value },
+  });
+}
 
 export async function GET() {
   const admin = await requireAdmin().catch(() => null);
@@ -38,13 +45,13 @@ export async function POST(req: Request) {
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
-  if (typeof body.apiId === "string" && body.apiId.trim()) {
+  if (typeof body.apiId === "string") {
     await saveSetting("tg_api_id", body.apiId.trim());
   }
-  if (typeof body.apiHash === "string" && body.apiHash.trim()) {
+  if (typeof body.apiHash === "string") {
     await saveSetting("tg_api_hash", body.apiHash.trim());
   }
-  if (typeof body.phone === "string" && body.phone.trim()) {
+  if (typeof body.phone === "string") {
     await saveSetting("tg_phone", body.phone.trim());
   }
   if (typeof body.syncEnabled === "boolean") {

@@ -76,8 +76,13 @@ function linkPrisma() {
 
 function ensureDeps() {
   if (!fs.existsSync("node_modules/telegram")) {
-    console.log("ZB_INSTALLING_MISSING_DEPS...");
-    spawnSync("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], { stdio: "inherit" });
+    console.log("ZB_INSTALLING_TELEGRAM_PKG...");
+    spawnSync("npm", ["install", "telegram", "--no-save", "--no-audit", "--no-fund"], {
+      stdio: "inherit",
+      env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=350" },
+    });
+  }
+});
   }
 }
 syncGit();

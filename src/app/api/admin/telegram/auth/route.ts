@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
-import { TelegramClient, Api } from "telegram";
-import { StringSession } from "telegram/sessions";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { saveSetting } from "@/lib/tgSync";
+
+async function saveSetting(key: string, value: string) {
+  await db.setting.upsert({
+    where: { key },
+    update: { value },
+    create: { key, value },
+  });
+}
 
 export async function POST(req: Request) {
   const admin = await requireAdmin().catch(() => null);
@@ -24,10 +29,26 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "API ID & API Hash required" }, { status: 400 });
   }
 
+  let TelegramClient: typeof import("telegram").TelegramClient;
+  let Api: typeof import("telegram").Api;
+  let StringSession: typeof import("telegram/sessions").StringSession;
+  try {
+    const tg = await import("telegram");
+    const sess = await import("telegram/sessions");
+    TelegramClient = tg.TelegramClient;
+    Api = tg.Api;
+    StringSession = sess.StringSession;
+  } catch (e) {
+    return NextResponse.json(
+      { error: "Telegram module loading on server — wait 15s & retry: " + (e instanceof Error ? e.message : "") },
+      { status: 503 }
+    );
+  }
+
   if (action === "send_code") {
     let phone = String(body.phone || "").trim().replace(/\s+/g, "");
     if (/^01\d{9}$/.test(phone)) phone = "+88" + phone;
-    if (!phone.startsWith("+")) phone = "+" + phone;
+    if (phone && !phone.startsWith("+")) phone = "+" + phone;
     if (!/^\+\d{8,16}$/.test(phone)) {
       return NextResponse.json({ error: "Valid phone with country code required (e.g. +88013...)" }, { status: 400 });
     }

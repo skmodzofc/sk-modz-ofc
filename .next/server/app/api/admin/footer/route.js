@@ -1,5 +1,5 @@
 var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/admin/footer/route.js")
-R.c("server/chunks/[root-of-the-server]__1t6piekp1u-s6._.js")
+R.c("server/chunks/[root-of-the-server]__0rmdsqpffxxuq._.js")
 R.c("server/chunks/_1_eg37dcsvlh_._.js")
 R.c("server/chunks/_1dr54olzvf2x1._.js")
 R.c("server/chunks/[root-of-the-server]__0jbtwdzw7x7ja._.js")
