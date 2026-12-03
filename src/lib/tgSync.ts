@@ -239,6 +239,12 @@ export async function syncTelegramChannels(onlyProductId?: number) {
         lastIds[pidStr] = maxId;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Channel sync failed";
+        if (msg.includes("AUTH_KEY_UNREGISTERED") || msg.includes("SESSION_REVOKED")) {
+          await saveSetting("tg_session", "");
+          await saveSetting("tg_sync_enabled", "false");
+          results.push("⚠️ Telegram session expired — please re-login with OTP once.");
+          break;
+        }
         results.push(`⚠️ ${prod.name}: ${msg}`);
       }
     }

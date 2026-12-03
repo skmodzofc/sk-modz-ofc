@@ -117,6 +117,7 @@ export async function POST(req: Request) {
         }
       }
 
+      await client.getMe();
       const finalSession = client.session.save() as unknown as string;
       await saveSetting("tg_session", finalSession);
       await saveSetting("tg_sync_enabled", "true");
