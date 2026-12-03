@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { getDriveAccessToken } from "@/lib/gdrive";
 
-const CF_WORKER_URL = "https://skmodz-dl.skmodzofc.workers.dev";
+function mimeForName(name: string, fallback = "application/octet-stream") {
+  const low = name.toLowerCase();
+  if (low.endsWith(".apk") || low.endsWith(".apks")) return "application/vnd.android.package-archive";
+  if (low.endsWith(".mp4")) return "video/mp4";
+  if (low.endsWith(".mkv")) return "video/x-matroska";
+  if (low.endsWith(".mov")) return "video/quicktime";
+  if (low.endsWith(".webm")) return "video/webm";
+  if (low.endsWith(".zip")) return "application/zip";
+  return fallback;
+}
 
 export async function GET(
   req: Request,
@@ -18,53 +26,59 @@ export async function GET(
   }
 
   const u = new URL(req.url);
-  const safeName = (u.searchParams.get("name") || "file.apk").trim().replace(/["\r\n]+/g, "_");
-
-  const keyRow = await db.setting.findUnique({ where: { key: "gdrive_api_key" } }).catch(() => null);
-  const apiKey = (keyRow?.value || process.env.GDRIVE_API_KEY || "").trim();
-
-  if (apiKey) {
-    try {
-      const permRes = await fetch(
-        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ role: "reader", type: "anyone" }),
-          cache: "no-store",
-        }
-      );
-      if (permRes.ok || permRes.status === 409) {
-        const workerDl = `${CF_WORKER_URL}/?id=${encodeURIComponent(id)}&name=${encodeURIComponent(safeName)}&key=${encodeURIComponent(apiKey)}`;
-        return NextResponse.redirect(workerDl, { status: 302 });
-      }
-    } catch {}
-  }
-
-  // Fallback stream through server
+  let origName = (u.searchParams.get("name") || "").trim();
   const rangeHeader = req.headers.get("range");
-  const driveHeaders: Record<string, string> = { Authorization: `Bearer ${token}` };
+
+  const driveHeaders: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
   if (rangeHeader) driveHeaders["Range"] = rangeHeader;
 
-  const fileRes = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`,
-    { headers: driveHeaders, cache: "no-store" }
-  );
-  if ((!fileRes.ok && fileRes.status !== 206) || !fileRes.body) {
-    return NextResponse.json({ error: "Download failed." }, { status: 502 });
+  const [metaRes, fileRes] = await Promise.all([
+    fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=name,mimeType,size`,
+      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
+    ),
+    fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`,
+      { headers: driveHeaders, cache: "no-store" }
+    ),
+  ]);
+
+  let sizeHeader: string | null = null;
+  let metaMime = "application/octet-stream";
+  if (metaRes.ok) {
+    const meta = await metaRes.json().catch(() => null);
+    if (!origName && meta?.name) origName = String(meta.name);
+    if (meta?.mimeType) metaMime = String(meta.mimeType);
+    if (meta?.size) sizeHeader = String(meta.size);
   }
 
+  if ((!fileRes.ok && fileRes.status !== 206) || !fileRes.body) {
+    return NextResponse.json(
+      { error: "Download failed." },
+      { status: fileRes.status === 404 ? 404 : 502 }
+    );
+  }
+
+  const cleanOrig = (origName || "file.apk").replace(/["\r\n]+/g, "_");
+  const asciiFallback = cleanOrig.replace(/[^\x20-\x7E]/g, "").trim() || "download.apk";
+
   const headers = new Headers();
-  headers.set("Content-Type", fileRes.headers.get("content-type") || "application/octet-stream");
-  headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
+  headers.set(
+    "Content-Type",
+    mimeForName(cleanOrig, fileRes.headers.get("content-type") || metaMime)
+  );
+  headers.set(
+    "Content-Disposition",
+    `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(cleanOrig)}`
+  );
   headers.set("Accept-Ranges", "bytes");
   const cr = fileRes.headers.get("content-range");
   if (cr) headers.set("Content-Range", cr);
-  const cl = fileRes.headers.get("content-length");
+  const cl = fileRes.headers.get("content-length") || (!rangeHeader ? sizeHeader : null);
   if (cl) headers.set("Content-Length", cl);
   headers.set("Cache-Control", "no-store");
+
   return new NextResponse(fileRes.body, { status: fileRes.status, headers });
 }
