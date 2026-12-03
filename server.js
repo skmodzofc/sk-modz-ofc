@@ -74,7 +74,14 @@ function linkPrisma() {
   }
 }
 
+function ensureDeps() {
+  if (!fs.existsSync("node_modules/telegram")) {
+    console.log("ZB_INSTALLING_MISSING_DEPS...");
+    spawnSync("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], { stdio: "inherit" });
+  }
+}
 syncGit();
+ensureDeps();
 linkPrisma();
 
 fs.writeFileSync(
@@ -115,6 +122,7 @@ setInterval(() => {
   if (syncGit()) {
     console.log("AUTO_UPDATE_PULLED_RELOADING...");
     reloading = true;
+    ensureDeps();
     linkPrisma();
     try { child?.kill("SIGTERM"); } catch {}
     setTimeout(() => {

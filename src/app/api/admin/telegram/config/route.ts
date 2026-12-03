@@ -10,7 +10,7 @@ export async function GET() {
   const rows = await db.setting.findMany({
     where: {
       key: {
-        in: ["tg_api_id", "tg_api_hash", "tg_session", "tg_sync_enabled", "tg_channels", "tg_sync_logs"],
+        in: ["tg_api_id", "tg_api_hash", "tg_phone", "tg_session", "tg_sync_enabled", "tg_channels", "tg_sync_logs"],
       },
     },
   });
@@ -25,6 +25,8 @@ export async function GET() {
     connected: Boolean(s.tg_session?.trim()),
     syncEnabled: s.tg_sync_enabled === "true",
     apiId: s.tg_api_id || "",
+    apiHash: s.tg_api_hash || "",
+    phone: s.tg_phone || "",
     hasApiHash: Boolean(s.tg_api_hash?.trim()),
     channels,
     logs,
@@ -41,6 +43,9 @@ export async function POST(req: Request) {
   }
   if (typeof body.apiHash === "string" && body.apiHash.trim()) {
     await saveSetting("tg_api_hash", body.apiHash.trim());
+  }
+  if (typeof body.phone === "string" && body.phone.trim()) {
+    await saveSetting("tg_phone", body.phone.trim());
   }
   if (typeof body.syncEnabled === "boolean") {
     await saveSetting("tg_sync_enabled", body.syncEnabled ? "true" : "false");

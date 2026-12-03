@@ -25,11 +25,16 @@ export async function POST(req: Request) {
   }
 
   if (action === "send_code") {
-    const phone = String(body.phone || "").trim();
-    if (!phone) return NextResponse.json({ error: "Phone number required" }, { status: 400 });
+    let phone = String(body.phone || "").trim().replace(/\s+/g, "");
+    if (/^01\d{9}$/.test(phone)) phone = "+88" + phone;
+    if (!phone.startsWith("+")) phone = "+" + phone;
+    if (!/^\+\d{8,16}$/.test(phone)) {
+      return NextResponse.json({ error: "Valid phone with country code required (e.g. +88013...)" }, { status: 400 });
+    }
 
     await saveSetting("tg_api_id", String(apiId));
     await saveSetting("tg_api_hash", apiHash);
+    await saveSetting("tg_phone", phone);
 
     const client = new TelegramClient(new StringSession(""), apiId, apiHash, { connectionRetries: 2 });
     try {

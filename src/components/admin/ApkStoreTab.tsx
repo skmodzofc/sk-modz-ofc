@@ -137,6 +137,8 @@ export default function ApkStoreTab() {
           connected: boolean;
           syncEnabled: boolean;
           apiId: string;
+          apiHash?: string;
+          phone?: string;
           channels: Record<string, string>;
           logs: Array<{ time: string; msg: string }>;
         }>("/api/admin/telegram/config").catch(() => ({
@@ -155,6 +157,8 @@ export default function ApkStoreTab() {
       setTgConnected(Boolean(tc.connected));
       setTgEnabled(Boolean(tc.syncEnabled));
       if (tc.apiId) setTgApiId(tc.apiId);
+      if (tc.apiHash) setTgApiHash(tc.apiHash);
+      if (tc.phone) setTgPhone(tc.phone);
       const chMap: Record<number, string> = {};
       for (const [k, v] of Object.entries(tc.channels || {})) chMap[Number(k)] = v;
       setTgChannels(chMap);
@@ -492,6 +496,10 @@ export default function ApkStoreTab() {
   };
 
   const sendTgCode = async () => {
+    await api("/api/admin/telegram/config", {
+      method: "POST",
+      body: { apiId: tgApiId, apiHash: tgApiHash, phone: tgPhone },
+    }).catch(() => null);
     setTgBusy(true);
     setTgMsg("");
     try {
