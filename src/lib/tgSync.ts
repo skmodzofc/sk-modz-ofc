@@ -194,9 +194,7 @@ export async function syncTelegramChannels(onlyProductId?: number) {
           // 1. Check for APK / archive attachment
           const doc = (msg.media as unknown as { document?: import('telegram').Api.Document })?.document;
           if (doc && driveToken) {
-            const attr = doc.attributes?.find(
-              (a) => a instanceof import('telegram').Api.DocumentAttributeFilename
-            ) as import('telegram').Api.DocumentAttributeFilename | undefined;
+            const attr = doc.attributes?.find((a) => typeof (a as { fileName?: string }).fileName === "string") as { fileName?: string } | undefined;
             const fileName = attr?.fileName || "";
             const lower = fileName.toLowerCase();
             if (fileName && APK_EXTS.some((ext) => lower.endsWith(ext))) {
