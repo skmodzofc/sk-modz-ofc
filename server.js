@@ -13,10 +13,7 @@ const u = process.env.GIT_USERNAME || "skmodzofc";
 const t = process.env.GIT_ACCESS_TOKEN || "";
 
 function syncGit() {
-  if (!t) {
-    console.warn("ZB_AUTO_SYNC: GIT_ACCESS_TOKEN missing in Zero-Bot .env");
-    return false;
-  }
+  if (!t) return false;
   const repo = `https://${u}:${t}@github.com/${u}/sk-modz-ofc.git`;
   if (!fs.existsSync(".git")) {
     spawnSync("git", ["init"], { stdio: "ignore" });
@@ -25,10 +22,7 @@ function syncGit() {
     spawnSync("git", ["remote", "set-url", "origin", repo], { stdio: "ignore" });
   }
   const f = spawnSync("git", ["fetch", "origin", "main"], { encoding: "utf8" });
-  if (f.status !== 0) {
-    console.error("ZB_GIT_FETCH_ERR:", (f.stderr || "").slice(0, 120));
-    return false;
-  }
+  if (f.status !== 0) return false;
   const cur = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout?.trim();
   const rem = spawnSync("git", ["rev-parse", "origin/main"], { encoding: "utf8" }).stdout?.trim();
   if (rem && cur !== rem) {
@@ -37,6 +31,16 @@ function syncGit() {
     return true;
   }
   return false;
+}
+
+function ensureDeps() {
+  if (!fs.existsSync("node_modules/telegram")) {
+    console.log("ZB_INSTALLING_TELEGRAM_PKG...");
+    spawnSync("npm", ["install", "telegram", "--no-save", "--no-audit", "--no-fund"], {
+      stdio: "inherit",
+      env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=350" },
+    });
+  }
 }
 
 function linkPrisma() {
@@ -74,17 +78,6 @@ function linkPrisma() {
   }
 }
 
-function ensureDeps() {
-  if (!fs.existsSync("node_modules/telegram")) {
-    console.log("ZB_INSTALLING_TELEGRAM_PKG...");
-    spawnSync("npm", ["install", "telegram", "--no-save", "--no-audit", "--no-fund"], {
-      stdio: "inherit",
-      env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=350" },
-    });
-  }
-});
-  }
-}
 syncGit();
 ensureDeps();
 linkPrisma();
