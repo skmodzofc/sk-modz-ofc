@@ -8,7 +8,10 @@ type DriveFile = {
   name: string;
   url: string;
   size: number;
+  mtime?: number;
 };
+
+const TWO_DAYS_MS = 48 * 60 * 60 * 1000;
 
 export function SetupDownloadsModal({
   productName,
@@ -135,29 +138,40 @@ export function SetupDownloadsModal({
               )}
 
               <div className="max-h-64 space-y-2.5 overflow-y-auto pr-0.5">
-                {driveFiles.map((f) => (
-                  <a
-                    key={f.id}
-                    href={f.url}
-                    download={f.name}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-[#132238] px-4 py-3 transition-all duration-200 hover:border-emerald-400/50 hover:bg-[#172a45] active:scale-[0.99]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-extrabold uppercase tracking-wide text-sky-300">
-                        {f.name}
-                      </p>
-                      <p className="mt-0.5 text-[10px] font-semibold text-slate-400">
-                        {f.size >= 1024 * 1024
-                          ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-                          : `${Math.max(1, Math.round(f.size / 1024))} KB`}
-                      </p>
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
-                      <Download className="h-3 w-3 animate-bounce" />
-                      APK
-                    </span>
-                  </a>
-                ))}
+                {driveFiles.map((f, idx) => {
+                  const isNew =
+                    typeof f.mtime === "number" && Date.now() - f.mtime <= TWO_DAYS_MS;
+                  return (
+                    <a
+                      key={f.id}
+                      href={f.url}
+                      download={f.name}
+                      className="group flex items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-[#132238] px-4 py-3 transition-all duration-200 hover:border-emerald-400/50 hover:bg-[#172a45] active:scale-[0.99]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-xs font-extrabold uppercase tracking-wide text-sky-300">
+                            {f.name}
+                          </p>
+                          {isNew && (
+                            <span className="inline-flex shrink-0 animate-pulse items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.65)]">
+                              {idx === 0 ? "★ LATEST" : "NEW APK"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[10px] font-semibold text-slate-400">
+                          {f.size >= 1024 * 1024
+                            ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
+                            : `${Math.max(1, Math.round(f.size / 1024))} KB`}
+                        </p>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
+                        <Download className="h-3 w-3 animate-bounce" />
+                        APK
+                      </span>
+                    </a>
+                  );
+                })}
               </div>
             </div>
           ) : (
