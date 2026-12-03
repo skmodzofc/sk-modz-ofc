@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Download, Loader2, FolderOpen } from "lucide-react";
+import { X, Download, Loader2, FolderOpen, PlaySquare, FileArchive } from "lucide-react";
 
 type DriveFile = {
   id: string;
@@ -12,6 +12,13 @@ type DriveFile = {
 };
 
 const TWO_DAYS_MS = 48 * 60 * 60 * 1000;
+
+function detectFileType(name: string): "VIDEO" | "ZIP" | "APK" {
+  const low = name.toLowerCase();
+  if (/\.(mp4|mkv|mov|webm|avi)$/.test(low)) return "VIDEO";
+  if (/\.(zip|rar|7z)$/.test(low)) return "ZIP";
+  return "APK";
+}
 
 export function SetupDownloadsModal({
   productName,
@@ -47,11 +54,20 @@ export function SetupDownloadsModal({
     };
   }, [productName]);
 
+  const driveVideo = driveFiles.find((f) => detectFileType(f.name) === "VIDEO");
+  const hasCustomVideo = Boolean(setupVideoUrl?.trim());
+  const videoHref = hasCustomVideo
+    ? setupVideoUrl!.trim()
+    : driveVideo
+      ? driveVideo.url
+      : "";
+
   const downloadAll = () => {
     if (driveFiles.length === 0) return;
     setDownloadingAll(true);
+    // Trigger hidden iframes synchronously inside click gesture so Android Chrome allows all downloads
     driveFiles.forEach((f, idx) => {
-      setTimeout(() => {
+      if (idx === 0) {
         const a = document.createElement("a");
         a.href = f.url;
         a.download = f.name;
@@ -59,11 +75,19 @@ export function SetupDownloadsModal({
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        if (idx === driveFiles.length - 1) {
-          setTimeout(() => setDownloadingAll(false), 700);
-        }
-      }, idx * 250);
+      } else {
+        const iframe = document.createElement("iframe");
+        iframe.style.display = "none";
+        iframe.src = f.url;
+        document.body.appendChild(iframe);
+        setTimeout(() => {
+          try {
+            document.body.removeChild(iframe);
+          } catch {}
+        }, 60000);
+      }
     });
+    setTimeout(() => setDownloadingAll(false), 1800);
   };
 
   return (
@@ -95,24 +119,28 @@ export function SetupDownloadsModal({
         </div>
 
         <div className="mt-4 space-y-2.5">
-          <a
-            href={setupVideoUrl?.trim() || "/resources"}
-            target={setupVideoUrl?.trim() ? "_blank" : undefined}
-            rel={setupVideoUrl?.trim() ? "noreferrer" : undefined}
-            className="group flex items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-[#132238] px-4 py-3 transition-all duration-200 hover:border-sky-400/50 hover:bg-[#172a45] active:scale-[0.99]"
-          >
-            <span className="truncate text-xs font-extrabold uppercase tracking-wide text-sky-300">
-              {productName} SETUP VIDEO
-            </span>
-            <span className="shrink-0 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
-              {setupVideoUrl?.includes("youtu") ? "YOUTUBE" : "LINK"}
-            </span>
-          </a>
+          {videoHref && (
+            <a
+              href={videoHref}
+              download={!hasCustomVideo && driveVideo ? driveVideo.name : undefined}
+              target={hasCustomVideo ? "_blank" : undefined}
+              rel={hasCustomVideo ? "noreferrer" : undefined}
+              className="group flex items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-[#132238] px-4 py-3 transition-all duration-200 hover:border-sky-400/50 hover:bg-[#172a45] active:scale-[0.99]"
+            >
+              <span className="flex min-w-0 items-center gap-2 truncate text-xs font-extrabold uppercase tracking-wide text-sky-300">
+                <PlaySquare className="h-4 w-4 shrink-0 text-rose-400" />
+                <span className="truncate">{productName} SETUP VIDEO</span>
+              </span>
+              <span className="shrink-0 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
+                {setupVideoUrl?.includes("youtu") ? "YOUTUBE" : driveVideo ? "DOWNLOAD" : "LINK"}
+              </span>
+            </a>
+          )}
 
           {loading ? (
             <div className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/20 bg-[#132238] px-4 py-3 text-xs font-bold text-sky-300">
               <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-              <span>LOADING DRIVE APKS...</span>
+              <span>LOADING DRIVE FILES...</span>
             </div>
           ) : driveFiles.length > 0 ? (
             <div className="space-y-2.5">
@@ -127,12 +155,12 @@ export function SetupDownloadsModal({
                     <Download className="h-4 w-4 shrink-0 animate-bounce text-emerald-400" />
                     <span className="truncate">
                       {downloadingAll
-                        ? `DOWNLOADING ALL (${driveFiles.length})...`
-                        : `DOWNLOAD ALL (${driveFiles.length} APKs)`}
+                        ? `STARTING ${driveFiles.length} DOWNLOADS...`
+                        : `ALL FILES DOWNLOAD (${driveFiles.length})`}
                     </span>
                   </span>
                   <span className="shrink-0 rounded-md border border-emerald-400/50 bg-emerald-400/20 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                    FAST
+                    SUPER FAST
                   </span>
                 </button>
               )}
@@ -141,6 +169,7 @@ export function SetupDownloadsModal({
                 {driveFiles.map((f, idx) => {
                   const isNew =
                     typeof f.mtime === "number" && Date.now() - f.mtime <= TWO_DAYS_MS;
+                  const fType = detectFileType(f.name);
                   return (
                     <a
                       key={f.id}
@@ -155,7 +184,7 @@ export function SetupDownloadsModal({
                           </p>
                           {isNew && (
                             <span className="inline-flex shrink-0 animate-pulse items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.65)]">
-                              {idx === 0 ? "★ LATEST" : "NEW APK"}
+                              {idx === 0 ? "★ LATEST" : "NEW"}
                             </span>
                           )}
                         </div>
@@ -165,9 +194,23 @@ export function SetupDownloadsModal({
                             : `${Math.max(1, Math.round(f.size / 1024))} KB`}
                         </p>
                       </div>
-                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
-                        <Download className="h-3 w-3 animate-bounce" />
-                        APK
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                          fType === "VIDEO"
+                            ? "border-rose-400/40 bg-rose-500/15 text-rose-300"
+                            : fType === "ZIP"
+                              ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
+                              : "border-emerald-400/40 bg-emerald-500/15 text-emerald-400"
+                        }`}
+                      >
+                        {fType === "VIDEO" ? (
+                          <PlaySquare className="h-3 w-3" />
+                        ) : fType === "ZIP" ? (
+                          <FileArchive className="h-3 w-3" />
+                        ) : (
+                          <Download className="h-3 w-3 animate-bounce" />
+                        )}
+                        {fType}
                       </span>
                     </a>
                   );

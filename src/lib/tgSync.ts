@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { ensureProductFolder, getDriveAccessToken } from "@/lib/gdrive";
 
-const APK_EXTS = [".apk", ".apks", ".zip", ".rar", ".7z", ".kpm", ".obb", ".ipa", ".exe"];
+const APK_EXTS = [".apk", ".apks", ".zip", ".rar", ".7z", ".kpm", ".obb", ".ipa", ".exe", ".mp4", ".mkv", ".mov"];
 
 export function normalizeChannel(raw: string): string {
   const s = raw.trim();
