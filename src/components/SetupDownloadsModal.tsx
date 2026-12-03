@@ -61,17 +61,8 @@ export function SetupDownloadsModal({
   const downloadAll = () => {
     if (driveFiles.length === 0) return;
     setDownloadingAll(true);
-    // Trigger hidden iframes synchronously inside click gesture so Android Chrome allows all downloads
     driveFiles.forEach((f, idx) => {
-      if (idx === 0) {
-        const a = document.createElement("a");
-        a.href = f.url;
-        a.download = f.name;
-        a.style.display = "none";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      } else {
+      setTimeout(() => {
         const iframe = document.createElement("iframe");
         iframe.style.display = "none";
         iframe.src = f.url;
@@ -80,10 +71,12 @@ export function SetupDownloadsModal({
           try {
             document.body.removeChild(iframe);
           } catch {}
-        }, 60000);
-      }
+        }, 120000);
+        if (idx === driveFiles.length - 1) {
+          setTimeout(() => setDownloadingAll(false), 1200);
+        }
+      }, idx * 1200);
     });
-    setTimeout(() => setDownloadingAll(false), 1800);
   };
 
   return (
