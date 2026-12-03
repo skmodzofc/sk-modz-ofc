@@ -35,7 +35,7 @@ function syncGit() {
 
 function ensureDeps() {
   if (!fs.existsSync("node_modules/telegram") || !fs.existsSync("node_modules/websocket")) {
-    console.log("ZB_INSTALLING_TELEGRAM_PKG...");
+    console.log("ZB_INSTALLING_TELEGRAM_DEPS...");
     spawnSync("npm", ["install", "telegram", "websocket", "--no-save", "--no-audit", "--no-fund"], {
       stdio: "inherit",
       env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=350" },
@@ -63,7 +63,9 @@ function linkPrisma() {
       const p = path.join(dir, ent.name);
       if (ent.isDirectory()) scanDir(p);
       else if (ent.name.endsWith(".js")) {
-        for (const m of fs.readFileSync(p, "utf8").matchAll(/(?:@prisma\/client|websocket)-[a-z0-9]+/g)) found.add(m[0]);
+        for (const m of fs.readFileSync(p, "utf8").matchAll(/(?:@prisma\/client|websocket)-[a-z0-9]+/g)) {
+          found.add(m[0]);
+        }
       }
     }
   }
@@ -73,7 +75,8 @@ function linkPrisma() {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: mod, main: "index.js" }));
-      fs.writeFileSync(path.join(dir, "index.js"), 'module.exports = require("${mod.startsWith('websocket') ? 'websocket' : '@prisma/client'}");\n');
+      const target = mod.startsWith("websocket") ? "websocket" : "@prisma/client";
+      fs.writeFileSync(path.join(dir, "index.js"), `module.exports = require("${target}");\n`);
     }
   }
 }
