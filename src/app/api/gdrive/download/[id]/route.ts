@@ -40,7 +40,7 @@ export async function GET(
       { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
     ),
     fetch(
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`,
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&acknowledgeAbuse=true`,
       { headers: driveHeaders, cache: "no-store" }
     ),
   ]);
