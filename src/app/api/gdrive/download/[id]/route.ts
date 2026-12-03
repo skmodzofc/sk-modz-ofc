@@ -2,16 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getDriveAccessToken } from "@/lib/gdrive";
 
-function mimeForName(name: string, fallback = "application/octet-stream") {
-  const low = name.toLowerCase();
-  if (low.endsWith(".apk") || low.endsWith(".apks")) return "application/vnd.android.package-archive";
-  if (low.endsWith(".mp4")) return "video/mp4";
-  if (low.endsWith(".mkv")) return "video/x-matroska";
-  if (low.endsWith(".mov")) return "video/quicktime";
-  if (low.endsWith(".webm")) return "video/webm";
-  if (low.endsWith(".zip")) return "application/zip";
-  return fallback;
-}
+const CF_WORKER_URL = "https://skmodz-dl.skmodzofc.workers.dev";
 
 export async function GET(
   req: Request,
@@ -26,9 +17,12 @@ export async function GET(
     return NextResponse.json({ error: "Drive storage unavailable." }, { status: 503 });
   }
 
-  // If GDrive API Key is set, make file link-readable and redirect to Google's 100MB/s CDN (zero virus warning!)
+  const u = new URL(req.url);
+  const safeName = (u.searchParams.get("name") || "file.apk").trim().replace(/["\r\n]+/g, "_");
+
   const keyRow = await db.setting.findUnique({ where: { key: "gdrive_api_key" } }).catch(() => null);
   const apiKey = (keyRow?.value || process.env.GDRIVE_API_KEY || "").trim();
+
   if (apiKey) {
     try {
       const permRes = await fetch(
@@ -44,17 +38,14 @@ export async function GET(
         }
       );
       if (permRes.ok || permRes.status === 409) {
-        const directApiCdn = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&key=${encodeURIComponent(apiKey)}`;
-        return NextResponse.redirect(directApiCdn, { status: 302 });
+        const workerDl = `${CF_WORKER_URL}/?id=${encodeURIComponent(id)}&name=${encodeURIComponent(safeName)}&key=${encodeURIComponent(apiKey)}`;
+        return NextResponse.redirect(workerDl, { status: 302 });
       }
     } catch {}
   }
 
   // Fallback stream through server
-  const u = new URL(req.url);
-  let filename = (u.searchParams.get("name") || "").trim();
   const rangeHeader = req.headers.get("range");
-
   const driveHeaders: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (rangeHeader) driveHeaders["Range"] = rangeHeader;
 
@@ -66,9 +57,8 @@ export async function GET(
     return NextResponse.json({ error: "Download failed." }, { status: 502 });
   }
 
-  const safeName = (filename || "file.apk").replace(/["\r\n]+/g, "_");
   const headers = new Headers();
-  headers.set("Content-Type", mimeForName(safeName, fileRes.headers.get("content-type") || "application/octet-stream"));
+  headers.set("Content-Type", fileRes.headers.get("content-type") || "application/octet-stream");
   headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
   headers.set("Accept-Ranges", "bytes");
   const cr = fileRes.headers.get("content-range");
