@@ -43,11 +43,23 @@ export default function AvatarPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(avatarUrl ?? null);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const MAX_AVATAR_BYTES = 1024 * 1024; // 1 MB strict limit
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
+    setErr("");
+    if (!f.type.startsWith("image/")) {
+      setErr("Only image files allowed.");
+      return;
+    }
+    if (f.size > MAX_AVATAR_BYTES) {
+      setErr("Max 1 MB image allowed!");
+      return;
+    }
     setBusy(true);
     try {
       const dataUrl = await resizeToDataUrl(f);
@@ -56,10 +68,15 @@ export default function AvatarPicker({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ avatarUrl: dataUrl }),
       });
-      if (res.ok) {
-        setPreview(dataUrl);
-        router.refresh();
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setErr(d.error || "Upload failed");
+        return;
       }
+      setPreview(dataUrl);
+      router.refresh();
+    } catch {
+      setErr("Invalid image file.");
     } finally {
       setBusy(false);
     }
@@ -99,6 +116,11 @@ export default function AvatarPicker({
         className="hidden"
         onChange={onFile}
       />
+      {err && (
+        <p className="mt-1.5 whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-0.5 text-center text-[10px] font-extrabold text-rose-600">
+          {err}
+        </p>
+      )}
     </div>
   );
 }
