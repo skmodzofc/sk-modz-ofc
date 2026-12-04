@@ -21,7 +21,7 @@ function syncGit() {
   } else {
     spawnSync("git", ["remote", "set-url", "origin", repo], { stdio: "ignore" });
   }
-  const f = spawnSync("git", ["fetch", "origin", "main"], { encoding: "utf8" });
+  const f = spawnSync("git", ["fetch", "--depth=1", "origin", "main"], { encoding: "utf8" });
   if (f.status !== 0) return false;
   const cur = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout?.trim();
   const rem = spawnSync("git", ["rev-parse", "origin/main"], { encoding: "utf8" }).stdout?.trim();
@@ -81,6 +81,11 @@ function linkPrisma() {
   }
 }
 
+function cleanDisk() {
+  try { fs.rmSync(".next/cache", { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(path.join(process.env.HOME || "/home/container", ".npm"), { recursive: true, force: true }); } catch {}
+}
+cleanDisk();
 syncGit();
 ensureDeps();
 linkPrisma();
@@ -123,6 +128,7 @@ setInterval(() => {
   if (syncGit()) {
     console.log("AUTO_UPDATE_PULLED_RELOADING...");
     reloading = true;
+    cleanDisk();
     ensureDeps();
     linkPrisma();
     try { child?.kill("SIGTERM"); } catch {}
