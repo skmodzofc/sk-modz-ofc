@@ -108,7 +108,7 @@ export default function ShopSection({
   );
 
   return (
-    <section className="pt-3">
+    <section className="pt-1">
       {banners.length > 0 && (
         <div
           className="card-shadow relative overflow-hidden rounded-[24px]"

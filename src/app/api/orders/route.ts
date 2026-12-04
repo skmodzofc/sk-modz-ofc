@@ -2,6 +2,7 @@ import { isPlanCouponEligible } from "@/lib/couponEligibility";
 import { NextResponse } from "next/server";
 import { licenseGuard } from "@/lib/license";
 import { db } from "@/lib/db";
+import { sendOrderAlert } from "@/lib/tgAlert";
 import { getSessionUser } from "@/lib/auth";
 import { fulfillOrder } from "@/lib/fulfill";
 import { getConfig, skypayReady } from "@/lib/config";
@@ -205,12 +206,14 @@ export async function POST(req: Request) {
         where: { id: order.id },
         data: { status: "FAILED" },
       });
+      void sendOrderAlert({ type: "FAILED", orderId: order.id, productName: plan.product.name, planLabel: plan.label, amount: finalPrice, customerEmail: user.email, reason: pay.error });
       return NextResponse.json({ error: pay.error }, { status: 502 });
     }
     await db.order.update({
       where: { id: order.id },
       data: { gatewayRef: pay.ref },
     });
+    void sendOrderAlert({ type: "PENDING", orderId: order.id, productName: plan.product.name, planLabel: plan.label, amount: finalPrice, customerEmail: user.email, reason: "Awaiting SkyPay payment" });
     return NextResponse.json({ paymentUrl: pay.paymentUrl });
   }
 

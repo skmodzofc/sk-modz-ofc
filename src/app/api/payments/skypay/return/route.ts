@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { sendOrderAlert } from "@/lib/tgAlert";
 import { skypayVerifyPayment } from "@/lib/skypay";
 import { fulfillOrder } from "@/lib/fulfill";
 
@@ -77,9 +78,11 @@ export async function GET(req: Request) {
     await new Promise((r) => setTimeout(r, 1200));
     const fresh = await db.order.findUnique({ where: { id: order.id } });
     if (fresh?.status === "DELIVERED" && fresh.licenseKey) {
+      void sendOrderAlert({ type: "DELIVERED", orderId: fresh.id, productName: fresh.productName, planLabel: fresh.planLabel, amount: fresh.amount, serverNum: fresh.pspServer, key: fresh.licenseKey });
       return NextResponse.redirect(new URL("/profile?payment=success", origin));
     }
     if (fresh?.status === "PAID" && !fresh.licenseKey) {
+      void sendOrderAlert({ type: "PENDING", orderId: fresh.id, productName: fresh.productName, planLabel: fresh.planLabel, amount: fresh.amount, reason: "Paid via SkyPay — manual fulfill needed" });
       const done = await fulfillOrder(order.id);
       return NextResponse.redirect(
         new URL(done.ok ? "/profile?payment=success" : "/?payment=failed", origin)
@@ -92,7 +95,8 @@ export async function GET(req: Request) {
     const intent = await db.paymentIntent.findUnique({ where: { id: intentId } });
     if (!intent) return NextResponse.redirect(new URL("/wallet?payment=failed", origin));
     if (intent.status === "PAID") {
-      return NextResponse.redirect(new URL("/wallet?payment=success", origin));
+      if (claimed.count > 0) void sendOrderAlert({ type: "DEPOSIT", orderId: intent.id, productName: "Wallet Deposit", planLabel: "bKash / Nagad", amount: intent.amount });
+    return NextResponse.redirect(new URL("/wallet?payment=success", origin));
     }
     if (intent.status !== "PENDING") {
       return NextResponse.redirect(new URL("/wallet?payment=failed", origin));
