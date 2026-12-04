@@ -167,7 +167,7 @@ export default async function ProfilePage({
                       productName={k.productName}
                       setupVideoUrl={pMeta?.setupVideoUrl}
                       apkFileUrl={pMeta?.apkFileUrl}
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-sky-400/35 bg-gradient-to-r from-[#0d1829] via-[#132238] to-[#172a45] px-4 py-2.5 text-xs font-extrabold text-sky-300 shadow-md transition hover:brightness-110 active:scale-[0.99]"
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#b93eda] via-[#8b5cf6] to-[#6366f1] px-4 py-2.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(139,92,246,0.55)] transition hover:brightness-110 active:scale-[0.98]"
                     />
                     {/^SK[A-F0-9]{14}$/.test(String(k.keyValue).trim()) && (
                       <Link

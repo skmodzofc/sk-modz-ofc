@@ -287,7 +287,7 @@ export default function BuyModal({
                 productName={product.name}
                 setupVideoUrl={product.setupVideoUrl}
                 apkFileUrl={product.apkFileUrl}
-                className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-[#0d1829] px-5 py-2.5 text-xs font-extrabold text-sky-300 shadow transition hover:bg-[#132238]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#b93eda] via-[#8b5cf6] to-[#6366f1] px-5 py-2.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(139,92,246,0.55)] transition hover:brightness-110 active:scale-[0.98]"
               />
               <button
                 onClick={onClose}
