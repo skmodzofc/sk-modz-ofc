@@ -40,12 +40,20 @@ export async function classifyNoticeWithGemini(
   text: string
 ): Promise<{ status: "OFFLINE" | "ONLINE" | "NEUTRAL"; reason: string }> {
   const clean = text.trim();
-  if (clean.length < 6) return { status: "NEUTRAL", reason: "too short" };
+  if (clean.length < 4) return { status: "NEUTRAL", reason: "too short" };
+
+  const low = clean.toLowerCase();
+  if (/\b(server off|mod off|panel off|currently off|under maintenance|server maintenance|currently offline|server offline|server down|updating server|do not use|temporarily disabled|maintenance mode)\b|server\s+off/i.test(low)) {
+    return { status: "OFFLINE", reason: "maintenance/offline notice" };
+  }
+  if (/\b(server on|back online|server is online|now online|maintenance complete|maintenance finished|safe to play|keys working|update complete)\b|server\s+on/i.test(low)) {
+    return { status: "ONLINE", reason: "online/safe notice" };
+  }
 
   if (geminiKey) {
     try {
       const prompt = `You are monitoring an official Telegram channel for the software/mod product "${productName}".
-Analyze this announcement and classify whether the product server/app is currently OFFLINE (maintenance, down, updating, unsafe, disabled, closed) or ONLINE (back online, maintenance finished, safe to play, working, live) or NEUTRAL (general info, promo, unrelated).
+Analyze this announcement and classify whether the product server/app is currently OFFLINE (server off, maintenance, down, updating, unsafe, disabled, closed) or ONLINE (server on, back online, maintenance finished, safe to play, working, live) or NEUTRAL (general info, promo, unrelated).
 Return ONLY valid JSON: {"status":"OFFLINE"|"ONLINE"|"NEUTRAL","reason":"max 6 words"}
 
 Announcement:
@@ -77,14 +85,6 @@ ${clean.slice(0, 1200)}`;
     } catch {}
   }
 
-  // Fallback keyword check
-  const low = clean.toLowerCase();
-  if (/(under maintenance|server maintenance|currently offline|server offline|server down|updating server|do not use|temporarily disabled|maintenance mode)/.test(low)) {
-    return { status: "OFFLINE", reason: "maintenance/offline keyword" };
-  }
-  if (/(back online|server is online|now online|maintenance complete|maintenance finished|safe to play|keys working|update complete)/.test(low)) {
-    return { status: "ONLINE", reason: "online/safe keyword" };
-  }
   return { status: "NEUTRAL", reason: "no status change" };
 }
 
