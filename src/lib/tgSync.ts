@@ -183,7 +183,7 @@ export async function syncTelegramChannels(onlyProductId?: number) {
         const prevLastId = Number(lastIds[pidStr] || 0);
         const freshMsgs = prevLastId > 0
           ? msgs.filter((m) => m.id > prevLastId).sort((a, b) => a.id - b.id)
-          : [msgs[0]].filter(Boolean);
+          : msgs.slice(0, 5).sort((a, b) => a.id - b.id);
 
         let maxId = prevLastId;
         for (const m of msgs) {
