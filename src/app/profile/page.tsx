@@ -107,44 +107,80 @@ export default async function ProfilePage({
             </Link>
           </div>
         ) : (
-          <div className="mt-5 space-y-3">
-            {keys.map((k) => (
-              <div
-                key={k.id}
-                className="card-shadow rounded-[24px] bg-white p-5"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-extrabold">{k.productName}</span>
-                  <span className="rounded-full bg-lav px-2.5 py-0.5 text-[11px] font-bold text-magenta">
-                    {k.planLabel}{srvMap.get((k as any).orderId) ? <span className="ml-2 rounded-full bg-lav px-2 py-0.5 text-[10px] font-extrabold text-magenta">Server {srvMap.get((k as any).orderId)}</span> : null}
-                  </span>
-                  <span className="ml-auto text-xs text-muted">
-                    {new Date(k.createdAt).toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </span>
+          <div className="mt-5 space-y-4">
+            {keys.map((k) => {
+              const ordId = (k as any).orderId as number | null | undefined;
+              const srvNum = ordId ? srvMap.get(ordId) : null;
+              const deliveryCode = 100000 + (ordId || k.id);
+              const pMeta = prodMap.get(k.productName);
+              return (
+                <div
+                  key={k.id}
+                  className="card-shadow space-y-3 rounded-[24px] border border-line/80 bg-white p-4 sm:p-5"
+                >
+                  {/* Top Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-base font-extrabold text-ink">{k.productName}</span>
+                      <span className="rounded-full bg-lav px-2.5 py-0.5 text-[11px] font-extrabold text-magenta">
+                        {k.planLabel}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-muted">
+                      {new Date(k.createdAt).toLocaleDateString("en-GB", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </span>
+                  </div>
+
+                  {/* Delivery Product ID + Server Badges */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800">
+                      Delivery ID: #{deliveryCode}
+                    </span>
+                    {srvNum ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        Server {srvNum}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {/* Clear Full-Width Key Box with Small Compact Copy Button */}
+                  <div className="rounded-2xl border border-line bg-lav-soft/75 p-3">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-muted">
+                        License Key / Password
+                      </span>
+                      <CopyKey value={k.keyValue} compact />
+                    </div>
+                    <p className="select-all break-all font-mono text-sm font-extrabold tracking-wide text-ink">
+                      {k.keyValue}
+                    </p>
+                  </div>
+
+                  {/* Premium Setup & Downloads Action Bar */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SetupDownloadsButton
+                      productName={k.productName}
+                      setupVideoUrl={pMeta?.setupVideoUrl}
+                      apkFileUrl={pMeta?.apkFileUrl}
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-sky-400/35 bg-gradient-to-r from-[#0d1829] via-[#132238] to-[#172a45] px-4 py-2.5 text-xs font-extrabold text-sky-300 shadow-md transition hover:brightness-110 active:scale-[0.99]"
+                    />
+                    {/^SK[A-F0-9]{14}$/.test(String(k.keyValue).trim()) && (
+                      <Link
+                        href={`/temp-mail?id=${String(k.keyValue).trim()}`}
+                        className="btn-gradient shrink-0 rounded-xl px-4 py-2.5 text-xs font-extrabold text-white shadow-sm"
+                      >
+                        Open Inbox
+                      </Link>
+                    )}
+                  </div>
                 </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="min-w-0 flex-1 break-all rounded-xl border-2 border-dashed border-line bg-lav-soft px-3.5 py-2.5 font-mono text-sm font-bold">
-                    {k.keyValue}
-                  </span>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                <CopyKey value={k.keyValue} />
-                <SetupDownloadsButton productName={k.productName} setupVideoUrl={prodMap.get(k.productName)?.setupVideoUrl} apkFileUrl={prodMap.get(k.productName)?.apkFileUrl} />
-              </div>
-                  {/^SK[A-F0-9]{14}$/.test(String(k.keyValue).trim()) && (
-                    <Link
-                      href={`/temp-mail?id=${String(k.keyValue).trim()}`}
-                      className="btn-gradient shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-white shadow-sm"
-                    >
-                      Open Inbox
-                    </Link>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </main>

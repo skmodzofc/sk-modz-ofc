@@ -86,7 +86,7 @@ export default function OrdersTab() {
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     {o.licenseKey ? (
-                      <><span className="font-mono text-xs">{o.licenseKey}</span>{o.pspServer && <span className="rounded-full bg-lav px-2 py-0.5 text-[10px] font-bold text-magenta">Srv {o.pspServer}</span>}</>
+                      <><span className="font-mono text-xs">{o.licenseKey}</span>{o.pspServer && <span className="rounded-full bg-lav px-2 py-0.5 text-[10px] font-bold text-magenta">Srv {o.pspServer}</span>}<span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">Delivery ID: #{100000 + o.id}</span></>
                     ) : o.status === "PAID" || o.status === "PENDING" ? (
                       <button onClick={() => fulfill(o.id)} className={btnGhost}>Deliver key</button>
                     ) : (

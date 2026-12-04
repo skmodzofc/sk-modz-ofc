@@ -47,6 +47,7 @@ export default function BuyModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [successKey, setSuccessKey] = useState<string | null>(null);
+  const [deliveryOrderId, setDeliveryOrderId] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
 
   const [couponInput, setCouponInput] = useState("");
@@ -189,6 +190,7 @@ export default function BuyModal({
         return;
       }
       if (data.licenseKey) {
+        if (data.orderId) setDeliveryOrderId(Number(data.orderId));
         setSuccessKey(data.licenseKey);
         router.refresh();
       }
@@ -249,30 +251,47 @@ export default function BuyModal({
             <p className="text-sm text-muted">
               {product.name} — {plan.label}
             </p>
-            <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-lav px-3 py-0.5 text-[11px] font-extrabold text-magenta">
-              Purchased by Server {activeSrvNum}
-            </p>
-            <p className="mt-4 text-[11px] font-semibold tracking-[0.22em] text-muted">
-              YOUR LICENSE KEY
-            </p>
-            <div className="mt-1.5 break-all rounded-2xl border-2 border-dashed border-line bg-lav-soft px-4 py-3 font-mono text-sm font-bold">
-              {successKey}
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                Server {activeSrvNum}
+              </span>
+              {deliveryOrderId && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-3 py-0.5 text-[11px] font-extrabold text-amber-800">
+                  Delivery ID: #{100000 + deliveryOrderId}
+                </span>
+              )}
             </div>
-            <button
-              onClick={copyKey}
-              className="mx-auto mt-3 flex items-center gap-1.5 rounded-full bg-lav px-4 py-1.5 text-xs font-bold text-magenta"
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? "Copied!" : "Copy Key"}
-            </button>
-            <div className="mt-5 flex justify-center gap-2.5">
-              <Link href="/profile" className="btn-gradient rounded-full px-5 py-2.5 text-sm font-bold">
+            <div className="mt-4 rounded-2xl border border-line bg-lav-soft/80 p-3.5 text-left">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-muted">
+                  Your License Key
+                </span>
+                <button
+                  type="button"
+                  onClick={copyKey}
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1 text-[10px] font-extrabold text-magenta shadow-xs hover:border-magenta"
+                >
+                  {copied ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <p className="select-all break-all font-mono text-sm font-extrabold tracking-wide text-ink">
+                {successKey}
+              </p>
+            </div>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Link href="/profile" className="btn-gradient rounded-full px-5 py-2.5 text-xs font-extrabold">
                 View My Keys
               </Link>
-              <SetupDownloadsButton productName={product.name} setupVideoUrl={product.setupVideoUrl} apkFileUrl={product.apkFileUrl} className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-[#0d1829] px-5 py-2.5 text-sm font-bold text-sky-300 shadow transition hover:bg-[#132238]" />
+              <SetupDownloadsButton
+                productName={product.name}
+                setupVideoUrl={product.setupVideoUrl}
+                apkFileUrl={product.apkFileUrl}
+                className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-[#0d1829] px-5 py-2.5 text-xs font-extrabold text-sky-300 shadow transition hover:bg-[#132238]"
+              />
               <button
                 onClick={onClose}
-                className="rounded-full border border-line px-5 py-2.5 text-sm font-bold hover:border-magenta"
+                className="rounded-full border border-line px-4 py-2.5 text-xs font-bold hover:border-magenta"
               >
                 Done
               </button>
