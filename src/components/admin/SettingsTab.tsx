@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Globe, KeyRound, Eye, EyeOff } from "lucide-react";
+import { Globe, KeyRound, Eye, EyeOff, Server, ExternalLink } from "lucide-react";
 import { api, inputCls, labelCls, btnPrimary, cardCls } from "./shared";
 import {
   YouTubeLogo,
@@ -61,6 +61,13 @@ export default function SettingsTab({ mode = "general" }: { mode?: "all" | "pane
   }, [s]);
   const [pspMsg, setPspMsg] = useState("");
   const [pspBals, setPspBals] = useState<Record<number, number | null>>({});
+  const [panelSaved, setPanelSaved] = useState<Record<number, boolean>>({});
+  const savePanelUrl = async (srv: number, key: string, rawVal: string) => {
+    const clean = rawVal.trim();
+    await api("/api/admin/settings", { method: "PUT", body: { settings: { [key]: clean } } }).catch(() => {});
+    setPanelSaved((prev) => ({ ...prev, [srv]: true }));
+    setTimeout(() => setPanelSaved((prev) => ({ ...prev, [srv]: false })), 1800);
+  };
   const refreshBal = async (srv?: 1 | 2 | 3 | 4 | 5) => {
     try {
       if (!srv) {
@@ -240,10 +247,54 @@ export default function SettingsTab({ mode = "general" }: { mode?: "all" | "pane
         return (
           <div key={srv} className={cardCls}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 font-extrabold">
-                <KeyRound className="h-5 w-5 text-magenta" />
-                {srvTitle}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="flex items-center gap-2 font-extrabold">
+                  <KeyRound className="h-5 w-5 text-magenta" />
+                  {srvTitle}
+                </h3>
+                {(() => {
+                  const rawUrl = (s[`${p}_panel_url`] || "").trim();
+                  const href = rawUrl ? (/^https?:\/\//i.test(rawUrl) ? rawUrl : "https://" + rawUrl) : "";
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      {href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={`Open ${srvTitle} login in Chrome`}
+                          className="inline-flex h-7 items-center gap-1 rounded-full bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-2.5 text-[10px] font-extrabold text-white shadow-sm transition hover:scale-105 hover:brightness-110 active:scale-95"
+                        >
+                          <Server className="h-3 w-3" />
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      ) : (
+                        <span
+                          title="Paste panel login URL beside to enable 1-tap Chrome open"
+                          className="inline-flex h-7 items-center gap-1 rounded-full border border-line bg-lav-soft px-2.5 text-[10px] font-bold text-muted"
+                        >
+                          <Server className="h-3 w-3" />
+                        </span>
+                      )}
+                      <input
+                        type="url"
+                        placeholder="Panel login URL..."
+                        value={s[`${p}_panel_url`] ?? ""}
+                        onChange={(e) => set(`${p}_panel_url`, e.target.value)}
+                        onPaste={(e) => {
+                          const txt = e.clipboardData?.getData("text") ?? "";
+                          setTimeout(() => void savePanelUrl(srv, `${p}_panel_url`, txt || (e.target as HTMLInputElement).value), 20);
+                        }}
+                        onBlur={(e) => void savePanelUrl(srv, `${p}_panel_url`, e.target.value)}
+                        className="w-36 rounded-full border border-line bg-lav-soft/70 px-2.5 py-1 text-[11px] font-semibold text-ink outline-none transition focus:w-48 focus:border-magenta sm:w-44"
+                      />
+                      {panelSaved[srv] && (
+                        <span className="text-[10px] font-extrabold text-emerald-600">Saved ✔</span>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"

@@ -24,6 +24,7 @@ const EDITABLE = [
   "psp3_enabled",
   "psp4_api_key", "psp4_generate_url", "psp4_balance_url", "psp4_enabled",
   "psp5_api_key", "psp5_generate_url", "psp5_balance_url", "psp5_enabled",
+  "psp_panel_url", "psp2_panel_url", "psp3_panel_url", "psp4_panel_url", "psp5_panel_url",
   "psp2_api_key",
   "psp2_generate_url",
   "psp2_balance_url",
