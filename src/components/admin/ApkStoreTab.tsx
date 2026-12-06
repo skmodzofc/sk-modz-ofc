@@ -72,7 +72,7 @@ function DriveLogo() {
   );
 }
 
-const CHUNK_SIZE = 4 * 1024 * 1024;
+const CHUNK_SIZE = 16 * 1024 * 1024;
 
 export default function ApkStoreTab() {
   const [items, setItems] = useState<ProductItem[]>([]);
@@ -334,7 +334,8 @@ export default function ApkStoreTab() {
     while (offset < file.size) {
       await waitWhilePaused();
 
-      const end = Math.min(offset + CHUNK_SIZE, file.size);
+      const step = file.size <= 25 * 1024 * 1024 && offset === 0 ? file.size : CHUNK_SIZE;
+      const end = Math.min(offset + step, file.size);
       const chunk = file.slice(offset, end);
 
       try {
