@@ -72,7 +72,7 @@ function DriveLogo() {
   );
 }
 
-const CHUNK_SIZE = 16 * 1024 * 1024;
+const CHUNK_SIZE = 512 * 1024 * 1024;
 
 export default function ApkStoreTab() {
   const [items, setItems] = useState<ProductItem[]>([]);
