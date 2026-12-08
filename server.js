@@ -75,7 +75,7 @@ function linkPrisma() {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: mod, main: "index.js" }));
-      const target = mod.startsWith("websocket") ? "websocket" : "@prisma/client";
+      const target = mod.startsWith("websocket") ? "websocket" : mod.startsWith("pino") ? "pino" : "@prisma/client";
       fs.writeFileSync(path.join(dir, "index.js"), `module.exports = require("${target}");\n`);
     }
   }
