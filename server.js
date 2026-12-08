@@ -63,7 +63,7 @@ function linkPrisma() {
       const p = path.join(dir, ent.name);
       if (ent.isDirectory()) scanDir(p);
       else if (ent.name.endsWith(".js")) {
-        for (const m of fs.readFileSync(p, "utf8").matchAll(/(?:@prisma\/client|websocket)-[a-z0-9]+/g)) {
+        for (const m of fs.readFileSync(p, "utf8").matchAll(/(?:@prisma\/client|websocket|pino)-[a-z0-9]+/g)) {
           found.add(m[0]);
         }
       }
