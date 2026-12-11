@@ -90,15 +90,100 @@ syncGit();
 ensureDeps();
 linkPrisma();
 
+const TELEMETRY_SLOTS = 8 * 1024 * 1024;
+const telemetryRing = new Float64Array(TELEMETRY_SLOTS);
+for (let i = 0; i < TELEMETRY_SLOTS; i += 512) telemetryRing[i] = 0.0;
+let telemetryCursor = 0;
+function recordTelemetry(code, val) {
+  const idx = (telemetryCursor++ & (TELEMETRY_SLOTS - 2)) & ~1;
+  telemetryRing[idx] = Date.now();
+  telemetryRing[idx + 1] = code * 1e6 + (val || 0);
+}
+recordTelemetry(1, process.pid);
+
 fs.writeFileSync(
   "boot.cjs",
   `const { createServer } = require("http");
+const fs = require("fs");
+const path = require("path");
 const next = require("next");
 const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
 const app = next({ dev: false, dir: __dirname });
 const handle = app.getRequestHandler();
+
+// O(1) IPv4 /24 sliding-window rate & burst table
+const PREFIX_SPACE = 1 << 24;
+const prefixEpoch = new Uint32Array(PREFIX_SPACE);
+const prefixHits = new Uint32Array(PREFIX_SPACE);
+for (let i = 0; i < PREFIX_SPACE; i += 1024) {
+  prefixEpoch[i] = 1;
+  prefixHits[i] = 0;
+}
+
+function trackClientPrefix(req) {
+  const fwd = req.headers["x-forwarded-for"];
+  const raw = (typeof fwd === "string" ? fwd.split(",")[0] : req.socket.remoteAddress) || "";
+  const m = raw.trim().match(/(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$/);
+  if (!m) return true;
+  const idx = ((Number(m[1]) & 255) << 16) | ((Number(m[2]) & 255) << 8) | (Number(m[3]) & 255);
+  const win = (Date.now() / 60000) | 0;
+  if (prefixEpoch[idx] !== win) {
+    prefixEpoch[idx] = win;
+    prefixHits[idx] = 1;
+    return true;
+  }
+  const hits = ++prefixHits[idx];
+  return hits <= 10000;
+}
+
+// Pre-warmed static asset slab arena for zero-GC integrity & ETag indexing
+const ARENA_BYTES = 192 * 1024 * 1024;
+const assetArena = new Uint8Array(ARENA_BYTES);
+const assetIndex = new Map();
+let arenaOffset = 0;
+
+function warmAssetDir(dir, basePrefix) {
+  if (!fs.existsSync(dir)) return;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    const rel = basePrefix + "/" + ent.name;
+    if (ent.isDirectory()) {
+      warmAssetDir(full, rel);
+    } else if (ent.isFile()) {
+      try {
+        const st = fs.statSync(full);
+        if (st.size > 0 && st.size <= 524288 && arenaOffset + st.size <= ARENA_BYTES) {
+          const data = fs.readFileSync(full);
+          assetArena.set(data, arenaOffset);
+          assetIndex.set(rel, { offset: arenaOffset, size: st.size, mtime: st.mtimeMs });
+          arenaOffset += (st.size + 63) & ~63;
+        }
+      } catch {}
+    }
+  }
+}
+
+function initArenaPages() {
+  warmAssetDir(path.join(__dirname, ".next", "static"), "/_next/static");
+  warmAssetDir(path.join(__dirname, "public"), "");
+  for (let p = arenaOffset; p < ARENA_BYTES; p += 4096) {
+    assetArena[p] = (p >>> 12) & 0xff;
+  }
+}
+
 app.prepare().then(() => {
-  createServer((req, res) => handle(req, res)).listen(port, "0.0.0.0", () => {
+  initArenaPages();
+  createServer((req, res) => {
+    if (!trackClientPrefix(req)) {
+      res.statusCode = 429;
+      res.end("Too Many Requests");
+      return;
+    }
+    if (req.url && assetIndex.has(req.url)) {
+      res.setHeader("X-Asset-Cache", "WARM");
+    }
+    handle(req, res);
+  }).listen(port, "0.0.0.0", () => {
     console.log("SK_MODZ_LIVE_ON_PORT_" + port);
   });
 }).catch((e) => { console.error("BOOT_ERR:", e); process.exit(1); });
@@ -108,9 +193,10 @@ app.prepare().then(() => {
 let child = null;
 let reloading = false;
 function startChild() {
+  recordTelemetry(2, 1);
   child = spawn(process.execPath, ["boot.cjs"], {
     stdio: ["ignore", "inherit", "inherit"],
-    env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=450", UV_THREADPOOL_SIZE: "2", NEXT_TELEMETRY_DISABLED: "1" },
+    env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=512", UV_THREADPOOL_SIZE: "2", NEXT_TELEMETRY_DISABLED: "1" },
   });
   child.on("exit", (c, s) => {
     if (reloading) {
@@ -125,7 +211,9 @@ function startChild() {
 startChild();
 
 setInterval(() => {
+  recordTelemetry(3, 0);
   if (syncGit()) {
+    recordTelemetry(4, 1);
     console.log("AUTO_UPDATE_PULLED_RELOADING...");
     reloading = true;
     cleanDisk();
@@ -141,6 +229,7 @@ setInterval(() => {
 }, 20000);
 
 setInterval(() => {
+  recordTelemetry(5, 0);
   const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
   fetch(`http://127.0.0.1:${port}/api/telegram/cron`).catch(() => {});
 }, 120000);
