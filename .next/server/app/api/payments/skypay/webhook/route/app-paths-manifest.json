@@ -1,0 +1,3 @@
+{
+  "/api/payments/skypay/webhook/route": "app/api/payments/skypay/webhook/route.js"
+}

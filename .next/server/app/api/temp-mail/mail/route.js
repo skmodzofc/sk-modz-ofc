@@ -1,0 +1,12 @@
+var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/temp-mail/mail/route.js")
+R.c("server/chunks/[root-of-the-server]__1u5901p6bu7f9._.js")
+R.c("server/chunks/_1dr54olzvf2x1._.js")
+R.c("server/chunks/node_modules_next_1_14bcs2pb4w8._.js")
+R.c("server/chunks/[root-of-the-server]__11379ee00qd7s._.js")
+R.c("server/chunks/node_modules_next_0g8xe7c6fvfgl._.js")
+R.c("server/chunks/[root-of-the-server]__0_4pj8-e4-h6n._.js")
+R.c("server/chunks/[root-of-the-server]__15bjnu5yieigz._.js")
+R.c("server/chunks/[root-of-the-server]__20vdytwwuixox._.js")
+R.c("server/chunks/_next-internal_server_app_api_temp-mail_mail_route_actions_0gm9e0i1sx4s7.js")
+R.m(96162)
+module.exports=R.m(96162).exports

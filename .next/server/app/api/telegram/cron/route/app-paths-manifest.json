@@ -1,0 +1,3 @@
+{
+  "/api/telegram/cron/route": "app/api/telegram/cron/route.js"
+}

@@ -1,0 +1,148 @@
+// @ts-nocheck
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+
+export default function XiaomiTool({ stylesHtml, bodyHtml, scripts }: { stylesHtml: string; bodyHtml: string; scripts: string[] }) {
+  const ranRef = useRef(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (ranRef.current) return;
+    ranRef.current = true;
+    const loadScript = (src: string) =>
+      new Promise<void>((resolve) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve();
+        const s = document.createElement("script");
+        s.src = src;
+        s.onload = () => resolve();
+        s.onerror = () => resolve();
+        document.head.appendChild(s);
+      });
+    (async () => {
+      await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+      for (const code of scripts) {
+        try { new Function(code)(); } catch (e) { console.error(e); }
+      }
+      document.dispatchEvent(new Event("DOMContentLoaded"));
+      window.dispatchEvent(new Event("DOMContentLoaded"));
+    })();
+  }, [scripts]);
+
+  return (
+    <div className="min-h-screen bg-[#0c0d10] text-slate-100 antialiased">
+      {/* Top Bar */}
+      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/10 bg-[#0b1538]/95 px-3 py-2 backdrop-blur-md">
+        <div className="flex items-center gap-2">
+          {/* বাম পাশে থ্রি-লাইন (Hamburger) বাটন */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open Xiaomi Account Menu"
+            className="inline-flex h-8 w-8 flex-col items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/10 transition hover:border-orange-400/60 hover:bg-white/20 active:scale-95"
+          >
+            <span className="h-0.5 w-4 rounded-full bg-orange-400" />
+            <span className="h-0.5 w-4 rounded-full bg-orange-400" />
+            <span className="h-0.5 w-4 rounded-full bg-orange-400" />
+          </button>
+
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:border-orange-400/60 hover:bg-white/20"
+          >
+            ← Back to SK MODZ
+          </Link>
+        </div>
+
+        <span className="text-[11px] font-semibold text-orange-400">SK Tools • Firmware Suite</span>
+      </div>
+
+      {/* থ্রি-লাইন সাইড ড্রয়ার ওভারলে */}
+      {menuOpen && (
+        <div
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs transition-opacity"
+        />
+      )}
+
+      {/* সাইডবার ড্রয়ার মেনু */}
+      <aside
+        className={`fixed top-0 left-0 z-50 flex h-full w-72 flex-col border-r border-white/15 bg-gradient-to-b from-[#131d47] via-[#0b1538] to-[#0c0d10] shadow-2xl transition-transform duration-300 ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+          <div>
+            <h3 className="text-sm font-extrabold text-orange-400">Xiaomi Account Tools</h3>
+            <p className="text-[11px] text-slate-400">Official Xiaomi Portal</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-xs font-bold text-white hover:bg-white/20"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-3 p-4">
+          {/* ১ম বাটন: Xiaomi অ্যাকাউন্ট ক্রিয়েট */}
+          <a
+            href="https://account.xiaomi.com/pass/register"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMenuOpen(false)}
+            className="flex items-center gap-3 rounded-xl border border-orange-400/60 bg-gradient-to-r from-orange-600 to-orange-500 p-3 text-left text-white shadow-md transition hover:brightness-110 active:scale-[0.98]"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-black/20 text-lg">
+              ➕
+            </span>
+            <div>
+              <div className="text-xs font-extrabold">Create Xiaomi Account</div>
+              <div className="text-[10px] text-orange-100">অফিসিয়াল নতুন অ্যাকাউন্ট খুলুন</div>
+            </div>
+          </a>
+
+          {/* ২য় বাটন: Xiaomi অফিসিয়াল অ্যাকাউন্ট ডিলিট */}
+          <a
+            href="https://account.xiaomi.com/del"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMenuOpen(false)}
+            className="flex items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/15 p-3 text-left text-white transition hover:border-red-400 hover:bg-red-500/25 active:scale-[0.98]"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-500/20 text-lg">
+              🗑️
+            </span>
+            <div>
+              <div className="text-xs font-extrabold text-red-300">Delete Xiaomi Official Account</div>
+              <div className="text-[10px] text-slate-300">অ্যাকাউন্ট স্থায়ীভাবে ডিলিট করুন</div>
+            </div>
+          </a>
+
+          {/* ৩য় বাটন: এক ক্লিকে ওয়েবসাইটে ব্যাক */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            className="mt-1 flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 p-3 text-left text-white transition hover:border-orange-400/50 hover:bg-white/15 active:scale-[0.98]"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-lg">
+              🔙
+            </span>
+            <div>
+              <div className="text-xs font-bold">Back to SK Firmware Updater</div>
+              <div className="text-[10px] text-slate-400">এই পেজে ফিরে আসুন</div>
+            </div>
+          </button>
+        </div>
+
+        <div className="mt-auto border-t border-white/10 p-4 text-[11px] leading-relaxed text-slate-400">
+          💡 <strong className="text-slate-200">সহজ নেভিগেশন:</strong> অফিসিয়াল পেজে অ্যাকাউন্ট খোলা বা ডিলিট করার পর ফোনের <strong>Back বাটন</strong> চাপলেই বা ট্যাব ক্লোজ করলেই সরাসরি এই পেজে ফিরে আসবেন।
+        </div>
+      </aside>
+
+      <div dangerouslySetInnerHTML={{ __html: stylesHtml }} />
+      <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+    </div>
+  );
+}

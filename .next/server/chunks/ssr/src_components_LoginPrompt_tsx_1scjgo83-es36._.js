@@ -1,0 +1,3 @@
+module.exports=[99979,a=>{"use strict";var b=a.i(87924),c=a.i(36273);a.s(["default",0,function({text:a}){return(0,b.jsxs)("div",{className:"mx-auto w-full max-w-md px-4 py-16 text-center",children:[(0,b.jsx)("span",{className:"btn-gradient mx-auto grid h-14 w-14 place-items-center rounded-3xl",children:(0,b.jsx)(c.f,{className:"h-7 w-7 text-white"})}),(0,b.jsx)("h1",{className:"mt-4 text-xl font-extrabold",children:"Login Required"}),(0,b.jsx)("p",{className:"mt-1.5 text-sm text-muted",children:a}),(0,b.jsx)("button",{onClick:()=>window.dispatchEvent(new CustomEvent("open-auth")),className:"btn-gradient mt-5 rounded-full px-8 py-2.5 text-sm font-bold",children:"LOGIN"})]})}])}];
+
+//# sourceMappingURL=src_components_LoginPrompt_tsx_1scjgo83-es36._.js.map

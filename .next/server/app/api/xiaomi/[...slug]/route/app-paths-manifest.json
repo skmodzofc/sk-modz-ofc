@@ -1,0 +1,3 @@
+{
+  "/api/xiaomi/[...slug]/route": "app/api/xiaomi/[...slug]/route.js"
+}
