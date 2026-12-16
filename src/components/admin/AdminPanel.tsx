@@ -41,7 +41,7 @@ const TABS = [
   { id: "stock", label: "Stock Dashboard", icon: BarChart2 },
   { id: "orders", label: "Sales & Logs", icon: LayoutGrid },
   { id: "coupons", label: "Coupons & Promo", icon: Ticket },
-    { id: "keygen", label: "Key Generator" },
+    { id: "keygen", label: "Key Generator", icon: Ticket },
   { id: "users", label: "User Management", icon: Users },
   { id: "subadmins", label: "Sub-Admins", icon: UserCog },
   { id: "footer", label: "Social Links", icon: Globe },
