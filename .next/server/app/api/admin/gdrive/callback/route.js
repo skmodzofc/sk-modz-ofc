@@ -1,5 +1,5 @@
 var R=require("../../../../../chunks/[turbopack]_runtime.js")("server/app/api/admin/gdrive/callback/route.js")
-R.c("server/chunks/[root-of-the-server]__1c_tux1txoa2t._.js")
+R.c("server/chunks/[root-of-the-server]__1yyhjvyd7k_c8._.js")
 R.c("server/chunks/_0h_xeup79d_fo._.js")
 R.c("server/chunks/src_lib_gdrive_ts_0epjjttqjj3vb._.js")
 R.c("server/chunks/_1dr54olzvf2x1._.js")

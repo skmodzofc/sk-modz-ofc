@@ -452,6 +452,12 @@
       "namedRegex": "^/api/xiaomi/ui(?:/)?$"
     },
     {
+      "page": "/api/zerox-admin",
+      "regex": "^/api/zerox\\-admin(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/zerox\\-admin(?:/)?$"
+    },
+    {
       "page": "/apple-icon.png",
       "regex": "^/apple\\-icon\\.png(?:/)?$",
       "routeKeys": {},

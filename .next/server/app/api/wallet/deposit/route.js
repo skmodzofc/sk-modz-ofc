@@ -1,5 +1,5 @@
 var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/wallet/deposit/route.js")
-R.c("server/chunks/[root-of-the-server]__1efqe8ngp1jkk._.js")
+R.c("server/chunks/[root-of-the-server]__1igcc4m8mu6np._.js")
 R.c("server/chunks/node_modules_next_1_14bcs2pb4w8._.js")
 R.c("server/chunks/_0t_wgdhed8ae0._.js")
 R.c("server/chunks/[root-of-the-server]__15bjnu5yieigz._.js")

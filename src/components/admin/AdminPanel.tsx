@@ -26,6 +26,7 @@ import UsersTab from "./UsersTab";
 import ContentTab from "./ContentTab";
 import SettingsTab from "./SettingsTab";
 import CouponsTab from "./CouponsTab";
+import ZeroxPanelTab from "./ZeroxPanelTab";
 import KeyGeneratorTab from "./KeyGeneratorTab";
 import FooterTab from "./FooterTab";
 import ApkStoreTab from "./ApkStoreTab";
@@ -42,6 +43,7 @@ const TABS = [
   { id: "orders", label: "Sales & Logs", icon: LayoutGrid },
   { id: "coupons", label: "Coupons & Promo", icon: Ticket },
     { id: "keygen", label: "Key Generator", icon: Ticket },
+  { id: "zerox", label: "Firebase Panel", icon: LayoutGrid },
   { id: "users", label: "User Management", icon: Users },
   { id: "subadmins", label: "Sub-Admins", icon: UserCog },
   { id: "footer", label: "Social Links", icon: Globe },
@@ -261,6 +263,7 @@ export default function AdminPanel({
         {tab === "orders" && (isOwner || adminPerms.includes("orders")) && <OrdersTab />}
         {tab === "coupons" && (isOwner || adminPerms.includes("coupons")) && <CouponsTab />}
         {tab === "keygen" && (isOwner || adminPerms.includes("coupons")) && <KeyGeneratorTab />}
+        {tab === "zerox" && (isOwner) && <ZeroxPanelTab />}
         {tab === "users" && (isOwner || adminPerms.includes("users")) && <UsersTab />}
         {tab === "subadmins" && (isOwner) && <SubAdminsTab />}
         {tab === "footer" && (isOwner || adminPerms.includes("footer")) && <FooterTab />}

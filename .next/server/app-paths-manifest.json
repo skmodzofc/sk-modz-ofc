@@ -62,6 +62,7 @@
   "/api/wallet/deposit/route": "app/api/wallet/deposit/route.js",
   "/api/xiaomi/[...slug]/route": "app/api/xiaomi/[...slug]/route.js",
   "/api/xiaomi/ui/route": "app/api/xiaomi/ui/route.js",
+  "/api/zerox-admin/route": "app/api/zerox-admin/route.js",
   "/apple-icon.png/route": "app/apple-icon.png/route.js",
   "/icon.png/route": "app/icon.png/route.js",
   "/icon.svg/route": "app/icon.svg/route.js",

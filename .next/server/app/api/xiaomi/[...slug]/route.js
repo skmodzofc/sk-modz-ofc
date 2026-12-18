@@ -1,5 +1,5 @@
 var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/xiaomi/[...slug]/route.js")
-R.c("server/chunks/[externals]__10v6t61cqqu_j._.js")
+R.c("server/chunks/[externals]__02ho0gjza2a1y._.js")
 R.c("server/chunks/[root-of-the-server]__0kdqxk6knld55._.js")
 R.c("server/chunks/[root-of-the-server]__15bjnu5yieigz._.js")
 R.c("server/chunks/node_modules_next_0g8xe7c6fvfgl._.js")

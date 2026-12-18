@@ -1,6 +1,6 @@
 var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/admin/upload/route.js")
 R.c("server/chunks/[externals]_fs_promises_03norioyty3bq._.js")
-R.c("server/chunks/[root-of-the-server]__1c_tux1txoa2t._.js")
+R.c("server/chunks/[root-of-the-server]__1yyhjvyd7k_c8._.js")
 R.c("server/chunks/src_lib_gdrive_ts_0epjjttqjj3vb._.js")
 R.c("server/chunks/_16c_umpp6z4ht._.js")
 R.c("server/chunks/[root-of-the-server]__15bjnu5yieigz._.js")

@@ -1,7 +1,7 @@
 var R=require("../../chunks/ssr/[turbopack]_runtime.js")("server/app/temp-mail/page.js")
 R.c("server/chunks/ssr/node_modules_next_dist_esm_build_templates_app-page_1pak5zt2tpod8.js")
 R.c("server/chunks/ssr/node_modules_next_dist_compiled_@edge-runtime_cookies_index_1kiz_an963mbg.js")
-R.c("server/chunks/ssr/[root-of-the-server]__02nev9xz4aice._.js")
+R.c("server/chunks/ssr/[root-of-the-server]__15p4wqicrwk__._.js")
 R.c("server/chunks/ssr/node_modules_next_dist_0ocrceo0c9psx._.js")
 R.c("server/chunks/ssr/_0ca9mfjo97pky._.js")
 R.c("server/chunks/ssr/node_modules_next_dist_0tg97786c_yac._.js")

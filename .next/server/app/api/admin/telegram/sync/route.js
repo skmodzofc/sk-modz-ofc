@@ -1,6 +1,6 @@
 var R=require("../../../../../chunks/[turbopack]_runtime.js")("server/app/api/admin/telegram/sync/route.js")
 R.c("server/chunks/node_modules_telegram_16c0al1oq5c_7._.js")
-R.c("server/chunks/[root-of-the-server]__1c_tux1txoa2t._.js")
+R.c("server/chunks/[root-of-the-server]__1yyhjvyd7k_c8._.js")
 R.c("server/chunks/src_lib_tgSync_ts_0fk6ett93i_4y._.js")
 R.c("server/chunks/src_lib_gdrive_ts_0epjjttqjj3vb._.js")
 R.c("server/chunks/node_modules_next_0g8xe7c6fvfgl._.js")
