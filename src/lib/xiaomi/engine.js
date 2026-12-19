@@ -350,10 +350,25 @@ function decodeXmDevalue(arr) {
 async function resolveXmGoHref(href, hdrs) {
   if (!href) return "";
   const full = href.startsWith("http") ? href : "https://xmfirmwareupdater.com" + href;
+  const decodeDlHash = (loc) => {
+    try {
+      if (!loc || !loc.includes("dl.xmfirmwareupdater.com/#")) return "";
+      const b64 = loc.split("#")[1].split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+      const pad = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+      const data = JSON.parse(Buffer.from(pad, "base64").toString("utf8"));
+      if (Array.isArray(data.u) && data.u.length > 0) return toFast(data.u[0]);
+      if (data.v && data.f) return "https://cdnorg.d.miui.com/" + data.v + "/" + data.f;
+    } catch {}
+    return "";
+  };
+  const directFromSelf = decodeDlHash(full);
+  if (directFromSelf) return directFromSelf;
   try {
     const r = await fetch(full, { headers: hdrs, redirect: "manual", signal: AbortSignal.timeout(7000) });
     const loc = r.headers.get("location");
-    if (loc && /^https?:\/\//i.test(loc)) return toFast(loc);
+    const fromHash = decodeDlHash(loc);
+    if (fromHash) return fromHash;
+    if (loc && /^https?:\/\//i.test(loc) && /\.(tgz|zip)$/i.test(loc)) return toFast(loc);
     const txt = await r.text().catch(() => "");
     const m = txt.match(/https?:\/\/(?:cdnorg|bn|ultimateota|bigota)\.d\.miui\.com\/[^"'\s<>\\]+\.(?:tgz|zip)/i);
     if (m) return toFast(m[0]);

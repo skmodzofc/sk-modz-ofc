@@ -148,7 +148,7 @@ export async function GET(req: Request, context: { params: Promise<{ slug: strin
       const exactFromIndex = isSpecificOs ? allItems.filter((r) => eng.osMatch(r.version, normOs)) : [];
       if (isSpecificOs && exactFromIndex.length === 0) {
         exactArch = await eng.queryArchive(code || qLower || "xiaomi", normOs);
-        exactArch.forEach((a) => { if (mapped) a.device = mapped.name; else if (matches[0]) a.device = matches[0].device; });
+        exactArch.forEach((a) => { if (mapped) a.device = mapped.name; else if (!a.device && matches[0]) a.device = matches[0].device; });
       }
 
       const groupMap = new Map();
