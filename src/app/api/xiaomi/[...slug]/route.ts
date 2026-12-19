@@ -197,6 +197,7 @@ export async function GET(req: Request, context: { params: Promise<{ slug: strin
         query: { model: rawModel || groups[0]?.device || "", resolvedDevice: mapped?.name || groups[0]?.device || null, codename: code || groups[0]?.codename || "", os: rawOs },
         exactMatch: isSpecificOs ? (exactArch.length > 0 || exactFromIndex.length > 0) : false,
         searchedOs: isSpecificOs ? normOs : '',
+        archDebug: globalThis.__xmArchDebug || [],
         count: groups.length,
         groups,
       });

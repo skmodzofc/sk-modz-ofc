@@ -269,7 +269,7 @@ async function queryLiveXiaomi(codename, region = "global") {
 }
 
 async function queryUniversalWeb(v, codename = "") {
-  const out = [];
+  const out = []; const dbg = []; globalThis.__xmArchDebug = dbg;
   const getGb = async (u) => { try { const b = await getSize(u); return (b / 1073741824).toFixed(2) + " GB"; } catch { return null; } };
   try {
     const q1 = encodeURIComponent(`"${v}"`);
@@ -384,14 +384,14 @@ async function queryArchive(codename, verQuery) {
       xrPages.push("https://xiaomirom.com/en/rom/" + KNOWN_SLUGS[codename] + "/");
     }
     const ddgUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent("site:xiaomirom.com/en/rom " + codename + " " + regWord);
-    const ddgHtml = await fetch(ddgUrl, { headers: hdrs, signal: AbortSignal.timeout(6000) }).then(r => r.ok ? r.text() : "").catch(() => "");
+    let ddgHtml = ""; if (xrPages.length === 0) { ddgHtml = await fetch(ddgUrl, { headers: hdrs, signal: AbortSignal.timeout(6000) }).then(r => { dbg.push("ddg:" + r.status); return r.ok ? r.text() : ""; }).catch(e => { dbg.push("ddg_err:" + e.message); return ""; }); }
     const xrLinks = ddgHtml.match(/https?:\/\/xiaomirom\.com\/en\/rom\/[a-z0-9-]+\/?/gi) || [];
     for (const u of xrLinks) {
       if (!xrPages.includes(u) && u.toLowerCase().includes(codename.toLowerCase())) xrPages.push(u);
     }
 
     for (const pageUrl of xrPages.slice(0, 3)) {
-      const h = await fetch(pageUrl, { headers: hdrs, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.text() : "").catch(() => "");
+      const h = await fetch(pageUrl, { headers: hdrs, signal: AbortSignal.timeout(15000) }).then(r => { dbg.push("xr:" + r.status); return r.ok ? r.text() : ""; }).catch(e => { dbg.push("xr_err:" + e.message); return ""; });
       if (h) await addFromHtml(h, "Archive");
       if (out.some(x => x.method === "Fastboot") && out.some(x => x.method === "Recovery")) break;
     }
@@ -399,7 +399,7 @@ async function queryArchive(codename, verQuery) {
     if (out.length === 0) {
       const basePath = v.startsWith("V") ? "miui" : "hyperos";
       const xmUrl = "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable/" + encodeURIComponent(v) + "/";
-      const h = await fetch(xmUrl, { headers: hdrs, signal: AbortSignal.timeout(6000) }).then(r => r.ok ? r.text() : "").catch(() => "");
+      const h = await fetch(xmUrl, { headers: hdrs, signal: AbortSignal.timeout(10000) }).then(r => { dbg.push("xm:" + r.status); return r.ok ? r.text() : ""; }).catch(e => { dbg.push("xm_err:" + e.message); return ""; });
       if (h) await addFromHtml(h, "Archive");
     }
 
@@ -407,8 +407,8 @@ async function queryArchive(codename, verQuery) {
       const uni = await queryUniversalWeb(v, codename);
       out.push(...uni);
     }
-    return out;
-  } catch { return []; }
+    dbg.push("out:" + out.length); return out;
+  } catch (e) { dbg.push("fatal:" + e.message); return []; }
 }
 
 async function fetchRange(url, start, end) {
