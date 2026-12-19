@@ -330,7 +330,6 @@ async function queryArchive(codename, verQuery) {
       const major = parseInt(v.split(".")[0], 10);
       v = (major >= 10 ? "V" : "OS") + v;
     }
-    const basePath = v.startsWith("V") ? "miui" : "hyperos";
     const hdrs = {
       "User-Agent": "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36",
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -348,34 +347,62 @@ async function queryArchive(codename, verQuery) {
       }
       return { link: "https://cdnorg.d.miui.com/" + v + "/" + fname, size: "Archive" };
     };
+
     const escV = v.replace(/\./g, "\\.");
     const tgzNameRx = new RegExp("[a-z0-9_]+_images_" + escV + "_[^\"'\\s<>\\)]+\\.tgz", "gi");
     const zipNameRx = new RegExp("(?:miui_[a-z0-9_]+_" + escV + "_[^\"'\\s<>\\)]+|[a-z0-9_]+-ota_full-" + escV + "-[^\"'\\s<>\\)]+)\\.zip", "gi");
 
-    const archUrls = [
-      "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable/" + encodeURIComponent(v) + "/",
-      "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable%20beta/" + encodeURIComponent(v) + "/"
-    ];
-    for (const url of archUrls) {
-      const r = await fetch(url, { headers: hdrs, signal: AbortSignal.timeout(7000) }).catch(() => null);
-      if (!r || !r.ok) continue;
-      const h = await r.text();
-      const dateM = h.match(/Release Date:<\/strong>\s*(\d{4}-\d{2}-\d{2})/i) || h.match(/(\d{4}-\d{2}-\d{2})/);
-      const relDate = dateM ? dateM[1] : "Archive";
+    const addFromHtml = async (h, fallbackDate = "Archive") => {
+      const dateM = h.match(/Release Date:<\/strong>\s*(\d{4}-\d{2}-\d{2})/i) || h.match(new RegExp(escV + "[\\s\\S]{0,180}?(\\d{4}-\\d{2}-\\d{2})", "i"));
+      const relDate = dateM ? dateM[1] : fallbackDate;
       const tgzs = Array.from(new Set(h.match(tgzNameRx) || []));
       const zips = Array.from(new Set(h.match(zipNameRx) || []));
       for (const fn of tgzs.slice(0, 1)) {
-        if (seen.has(fn)) continue; seen.add(fn);
+        if (seen.has("fb:" + fn)) continue;
+        seen.add("fb:" + fn);
         const { link, size } = await findCdn(fn);
         out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Fastboot", size, date: relDate, link });
       }
       for (const fn of zips.slice(0, 1)) {
-        if (seen.has(fn)) continue; seen.add(fn);
+        if (seen.has("rc:" + fn)) continue;
+        seen.add("rc:" + fn);
         const { link, size } = await findCdn(fn);
         out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Recovery", size, date: relDate, link });
       }
-      if (out.length > 0) break;
+    };
+
+    const regCode = (v.match(/\.[A-Z]{3}([A-Z]{2})[A-Z]{2}$/) || [])[1] || "MI";
+    const regWordMap = { MI: "global", IN: "india", ID: "indonesia", EU: "europe", CN: "china", TW: "taiwan", TR: "turkey", RU: "russia", JP: "japan" };
+    const regWord = regWordMap[regCode] || "global";
+
+    // Fast direct map + dynamic XiaomiROM search
+    const KNOWN_SLUGS = {
+      gold: "redmi-note-13-5g-13r-pro-gold-" + regWord + "-fastboot-recovery-rom"
+    };
+    const xrPages = [];
+    if (KNOWN_SLUGS[codename]) {
+      xrPages.push("https://xiaomirom.com/en/rom/" + KNOWN_SLUGS[codename] + "/");
     }
+    const ddgUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent("site:xiaomirom.com/en/rom " + codename + " " + regWord);
+    const ddgHtml = await fetch(ddgUrl, { headers: hdrs, signal: AbortSignal.timeout(6000) }).then(r => r.ok ? r.text() : "").catch(() => "");
+    const xrLinks = ddgHtml.match(/https?:\/\/xiaomirom\.com\/en\/rom\/[a-z0-9-]+\/?/gi) || [];
+    for (const u of xrLinks) {
+      if (!xrPages.includes(u) && u.toLowerCase().includes(codename.toLowerCase())) xrPages.push(u);
+    }
+
+    for (const pageUrl of xrPages.slice(0, 3)) {
+      const h = await fetch(pageUrl, { headers: hdrs, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.text() : "").catch(() => "");
+      if (h) await addFromHtml(h, "Archive");
+      if (out.some(x => x.method === "Fastboot") && out.some(x => x.method === "Recovery")) break;
+    }
+
+    if (out.length === 0) {
+      const basePath = v.startsWith("V") ? "miui" : "hyperos";
+      const xmUrl = "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable/" + encodeURIComponent(v) + "/";
+      const h = await fetch(xmUrl, { headers: hdrs, signal: AbortSignal.timeout(6000) }).then(r => r.ok ? r.text() : "").catch(() => "");
+      if (h) await addFromHtml(h, "Archive");
+    }
+
     if (out.length === 0) {
       const uni = await queryUniversalWeb(v, codename);
       out.push(...uni);

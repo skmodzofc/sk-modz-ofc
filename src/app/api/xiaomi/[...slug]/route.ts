@@ -195,6 +195,8 @@ export async function GET(req: Request, context: { params: Promise<{ slug: strin
 
       return NextResponse.json({
         query: { model: rawModel || groups[0]?.device || "", resolvedDevice: mapped?.name || groups[0]?.device || null, codename: code || groups[0]?.codename || "", os: rawOs },
+        exactMatch: isSpecificOs ? (exactArch.length > 0 || exactFromIndex.length > 0) : false,
+        searchedOs: isSpecificOs ? normOs : '',
         count: groups.length,
         groups,
       });
