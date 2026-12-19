@@ -322,6 +322,31 @@ async function queryUniversalWeb(v, codename = "") {
   return out;
 }
 
+function decodeXmDevalue(arr) {
+  const memo = new Map();
+  const resolve = (v) => {
+    if (typeof v !== "number") return v;
+    if (v < 0 || v >= arr.length) return null;
+    if (memo.has(v)) return memo.get(v);
+    const val = arr[v];
+    if (Array.isArray(val)) {
+      const out = [];
+      memo.set(v, out);
+      for (const item of val) out.push(resolve(item));
+      return out;
+    }
+    if (val && typeof val === "object") {
+      const out = {};
+      memo.set(v, out);
+      for (const [k, idx] of Object.entries(val)) out[k] = resolve(idx);
+      return out;
+    }
+    memo.set(v, val);
+    return val;
+  };
+  return resolve(0);
+}
+
 async function queryArchive(codename, verQuery) {
   try {
     let v = verQuery.trim().toUpperCase().replace(/[()]/g, ".");
@@ -332,12 +357,13 @@ async function queryArchive(codename, verQuery) {
     }
     const hdrs = {
       "User-Agent": "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36",
-      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept": "application/json,text/html,*/*;q=0.8",
       "Accept-Language": "en-US,en;q=0.9"
     };
     const out = [];
-    const dbg = []; globalThis.__xmArchDebug = dbg;
     const seen = new Set();
+    const dbg = [];
+    globalThis.__xmArchDebug = dbg;
     const getGb = async (u) => { try { const b = await getSize(u); return (b / 1073741824).toFixed(2) + " GB"; } catch { return null; } };
     const findCdn = async (fname) => {
       const cdns = ["https://cdnorg.d.miui.com", "https://bn.d.miui.com", "https://ultimateota.d.miui.com", "https://bigota.d.miui.com"];
@@ -349,67 +375,86 @@ async function queryArchive(codename, verQuery) {
       return { link: "https://cdnorg.d.miui.com/" + v + "/" + fname, size: "Archive" };
     };
 
-    const escV = v.replace(/\./g, "\\.");
-    const tgzNameRx = new RegExp("[a-z0-9_]+_images_" + escV + "_[^\"'\\s<>\\)]+\\.tgz", "gi");
-    const zipNameRx = new RegExp("(?:miui_[a-z0-9_]+_" + escV + "_[^\"'\\s<>\\)]+|[a-z0-9_]+-ota_full-" + escV + "-[^\"'\\s<>\\)]+)\\.zip", "gi");
-
-    const addFromHtml = async (h, fallbackDate = "Archive") => {
-      const dateM = h.match(/Release Date:<\/strong>\s*(\d{4}-\d{2}-\d{2})/i) || h.match(new RegExp(escV + "[\\s\\S]{0,180}?(\\d{4}-\\d{2}-\\d{2})", "i"));
-      const relDate = dateM ? dateM[1] : fallbackDate;
-      const tgzs = Array.from(new Set(h.match(tgzNameRx) || []));
-      const zips = Array.from(new Set(h.match(zipNameRx) || []));
-      for (const fn of tgzs.slice(0, 1)) {
-        if (seen.has("fb:" + fn)) continue;
-        seen.add("fb:" + fn);
-        const { link, size } = await findCdn(fn);
-        out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Fastboot", size, date: relDate, link });
+    // 1. Primary: XM Firmware Updater SvelteKit __data.json (works on Zero-Bot datacenter IPs)
+    const basePath = v.startsWith("V") ? "miui" : "hyperos";
+    const jsonUrls = [
+      "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable/" + encodeURIComponent(v) + "/__data.json",
+      "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable%20beta/" + encodeURIComponent(v) + "/__data.json"
+    ];
+    for (const ju of jsonUrls) {
+      const j = await fetch(ju, { headers: hdrs, signal: AbortSignal.timeout(10000) })
+        .then(r => { dbg.push("xmj:" + r.status); return r.ok ? r.json() : null; })
+        .catch(e => { dbg.push("xmj_err:" + e.message); return null; });
+      if (!j || !Array.isArray(j.nodes)) continue;
+      for (const node of j.nodes) {
+        if (!node || !Array.isArray(node.data)) continue;
+        const decoded = decodeXmDevalue(node.data);
+        const variants = Array.isArray(decoded?.variants) ? decoded.variants : [];
+        for (const vr of variants) {
+          const files = Array.isArray(vr?.files) ? vr.files : [];
+          for (const f of files) {
+            const rawStr = JSON.stringify(f || {});
+            const mType = /fastboot/i.test(String(f?.type || f?.method || "")) || /\.tgz/i.test(rawStr) ? "Fastboot" : "Recovery";
+            const urlM = rawStr.match(/https?:\/\/(?:cdnorg|bn|ultimateota|bigota)\.d\.miui\.com\/[^"'\s<>\\]+\.(?:tgz|zip)/i);
+            const fnM = rawStr.match(/[a-zA-Z0-9_.-]+\.(?:tgz|zip)/i);
+            const dedupKey = mType + ":" + (fnM ? fnM[0] : (urlM ? urlM[0] : ""));
+            if (!dedupKey || dedupKey.endsWith(":") || seen.has(dedupKey)) continue;
+            seen.add(dedupKey);
+            let link = urlM ? toFast(urlM[0]) : "";
+            let size = String(f?.size || "");
+            if (!link && fnM) {
+              const found = await findCdn(fnM[0]);
+              link = found.link;
+              if (!size) size = found.size;
+            }
+            if (!link) continue;
+            if (!size) size = (await getGb(link)) || mType;
+            out.push({
+              device: vr.name || codename,
+              codename: vr.codename || codename,
+              region: getRegion(vr.codename || codename, v),
+              version: v,
+              android: String(vr.android || (v.startsWith("V") ? "MIUI" : "HyperOS")),
+              branch: "Stable",
+              method: mType,
+              size,
+              date: String(f?.date || vr.date || "Archive").slice(0, 10),
+              link
+            });
+          }
+        }
       }
-      for (const fn of zips.slice(0, 1)) {
-        if (seen.has("rc:" + fn)) continue;
-        seen.add("rc:" + fn);
-        const { link, size } = await findCdn(fn);
-        out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Recovery", size, date: relDate, link });
+      if (out.length > 0) break;
+    }
+
+    // 2. Fallback: raw filename scan on XM JSON text (in case schema changes)
+    if (out.length === 0) {
+      const escV = v.replace(/\./g, "\\.");
+      const tgzNameRx = new RegExp("[a-z0-9_]+_images_" + escV + "_[^\"'\\s<>\\)]+\\.tgz", "gi");
+      const zipNameRx = new RegExp("(?:miui_[a-z0-9_]+_" + escV + "_[^\"'\\s<>\\)]+|[a-z0-9_]+-ota_full-" + escV + "-[^\"'\\s<>\\)]+)\\.zip", "gi");
+      for (const ju of jsonUrls) {
+        const txt = await fetch(ju, { headers: hdrs, signal: AbortSignal.timeout(10000) }).then(r => r.ok ? r.text() : "").catch(() => "");
+        if (!txt) continue;
+        for (const fn of Array.from(new Set(txt.match(tgzNameRx) || [])).slice(0, 1)) {
+          if (seen.has("Fastboot:" + fn)) continue; seen.add("Fastboot:" + fn);
+          const { link, size } = await findCdn(fn);
+          out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Fastboot", size, date: "Archive", link });
+        }
+        for (const fn of Array.from(new Set(txt.match(zipNameRx) || [])).slice(0, 1)) {
+          if (seen.has("Recovery:" + fn)) continue; seen.add("Recovery:" + fn);
+          const { link, size } = await findCdn(fn);
+          out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Recovery", size, date: "Archive", link });
+        }
+        if (out.length > 0) break;
       }
-    };
-
-    const regCode = (v.match(/\.[A-Z]{3}([A-Z]{2})[A-Z]{2}$/) || [])[1] || "MI";
-    const regWordMap = { MI: "global", IN: "india", ID: "indonesia", EU: "europe", CN: "china", TW: "taiwan", TR: "turkey", RU: "russia", JP: "japan" };
-    const regWord = regWordMap[regCode] || "global";
-
-    // Fast direct map + dynamic XiaomiROM search
-    const KNOWN_SLUGS = {
-      gold: "redmi-note-13-5g-13r-pro-gold-" + regWord + "-fastboot-recovery-rom"
-    };
-    const xrPages = [];
-    if (KNOWN_SLUGS[codename]) {
-      xrPages.push("https://xiaomirom.com/en/rom/" + KNOWN_SLUGS[codename] + "/");
-    }
-    const ddgUrl = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent("site:xiaomirom.com/en/rom " + codename + " " + regWord);
-    let ddgHtml = ""; if (xrPages.length === 0) { ddgHtml = await fetch(ddgUrl, { headers: hdrs, signal: AbortSignal.timeout(6000) }).then(r => { dbg.push("ddg:" + r.status); return r.ok ? r.text() : ""; }).catch(e => { dbg.push("ddg_err:" + e.message); return ""; }); }
-    const xrLinks = ddgHtml.match(/https?:\/\/xiaomirom\.com\/en\/rom\/[a-z0-9-]+\/?/gi) || [];
-    for (const u of xrLinks) {
-      if (!xrPages.includes(u) && u.toLowerCase().includes(codename.toLowerCase())) xrPages.push(u);
     }
 
-    for (const pageUrl of xrPages.slice(0, 3)) {
-      const h = await fetch(pageUrl, { headers: hdrs, signal: AbortSignal.timeout(15000) }).then(r => { dbg.push("xr:" + r.status); return r.ok ? r.text() : ""; }).catch(e => { dbg.push("xr_err:" + e.message); return ""; });
-      if (h) await addFromHtml(h, "Archive");
-      if (out.some(x => x.method === "Fastboot") && out.some(x => x.method === "Recovery")) break;
-    }
-
-    if (out.length === 0) {
-      const basePath = v.startsWith("V") ? "miui" : "hyperos";
-      const xmUrl = "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable/" + encodeURIComponent(v) + "/";
-      const h = await fetch(xmUrl, { headers: hdrs, signal: AbortSignal.timeout(10000) }).then(r => { dbg.push("xm:" + r.status); return r.ok ? r.text() : ""; }).catch(e => { dbg.push("xm_err:" + e.message); return ""; });
-      if (h) await addFromHtml(h, "Archive");
-    }
-
-    if (out.length === 0) {
-      const uni = await queryUniversalWeb(v, codename);
-      out.push(...uni);
-    }
-    dbg.push("out:" + out.length); return out;
-  } catch (e) { dbg.push("fatal:" + e.message); return []; }
+    dbg.push("out:" + out.length);
+    return out;
+  } catch (e) {
+    globalThis.__xmArchDebug = ["fatal:" + e.message];
+    return [];
+  }
 }
 
 async function fetchRange(url, start, end) {
