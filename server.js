@@ -140,7 +140,4 @@ setInterval(() => {
   }
 }, 20000);
 
-setInterval(() => {
-  const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
-  fetch(`http://127.0.0.1:${port}/api/telegram/cron`).catch(() => {});
-}, 300000);
+// Disabled 24/7 telegram cron to save Neon free quota
