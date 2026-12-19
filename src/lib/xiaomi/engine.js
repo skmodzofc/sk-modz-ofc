@@ -331,15 +331,50 @@ async function queryArchive(codename, verQuery) {
       v = (major >= 10 ? "V" : "OS") + v;
     }
     const basePath = v.startsWith("V") ? "miui" : "hyperos";
-    const r = await fetch(`https://xmfirmwareupdater.com/${basePath}/${encodeURIComponent(codename)}/stable/${encodeURIComponent(v)}/`, { signal: AbortSignal.timeout(6000) });
+    const hdrs = {
+      "User-Agent": "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9"
+    };
     const out = [];
+    const seen = new Set();
     const getGb = async (u) => { try { const b = await getSize(u); return (b / 1073741824).toFixed(2) + " GB"; } catch { return null; } };
-    if (r.ok) {
+    const findCdn = async (fname) => {
+      const cdns = ["https://cdnorg.d.miui.com", "https://bn.d.miui.com", "https://ultimateota.d.miui.com", "https://bigota.d.miui.com"];
+      for (const base of cdns) {
+        const u = base + "/" + v + "/" + fname;
+        const sz = await getGb(u);
+        if (sz) return { link: u, size: sz };
+      }
+      return { link: "https://cdnorg.d.miui.com/" + v + "/" + fname, size: "Archive" };
+    };
+    const escV = v.replace(/\./g, "\\.");
+    const tgzNameRx = new RegExp("[a-z0-9_]+_images_" + escV + "_[^\"'\\s<>\\)]+\\.tgz", "gi");
+    const zipNameRx = new RegExp("(?:miui_[a-z0-9_]+_" + escV + "_[^\"'\\s<>\\)]+|[a-z0-9_]+-ota_full-" + escV + "-[^\"'\\s<>\\)]+)\\.zip", "gi");
+
+    const archUrls = [
+      "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable/" + encodeURIComponent(v) + "/",
+      "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable%20beta/" + encodeURIComponent(v) + "/"
+    ];
+    for (const url of archUrls) {
+      const r = await fetch(url, { headers: hdrs, signal: AbortSignal.timeout(7000) }).catch(() => null);
+      if (!r || !r.ok) continue;
       const h = await r.text();
-      const zm = h.match(/https?:\/\/(?:bigota|bn|cdnorg|ultimateota)\.d\.miui\.com\/[^"\x27\s<>]+\.zip/i);
-      const tm = h.match(/https?:\/\/(?:bigota|bn|cdnorg|ultimateota)\.d\.miui\.com\/[^"\x27\s<>]+\.tgz/i);
-      if (tm) { const u = toFast(tm[0]); out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Fastboot", size: (await getGb(u)) || "Fastboot", date: "Current ROM", link: u }); }
-      if (zm) { const u = toFast(zm[0]); out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Recovery", size: (await getGb(u)) || "Recovery", date: "Current ROM", link: u }); }
+      const dateM = h.match(/Release Date:<\/strong>\s*(\d{4}-\d{2}-\d{2})/i) || h.match(/(\d{4}-\d{2}-\d{2})/);
+      const relDate = dateM ? dateM[1] : "Archive";
+      const tgzs = Array.from(new Set(h.match(tgzNameRx) || []));
+      const zips = Array.from(new Set(h.match(zipNameRx) || []));
+      for (const fn of tgzs.slice(0, 1)) {
+        if (seen.has(fn)) continue; seen.add(fn);
+        const { link, size } = await findCdn(fn);
+        out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Fastboot", size, date: relDate, link });
+      }
+      for (const fn of zips.slice(0, 1)) {
+        if (seen.has(fn)) continue; seen.add(fn);
+        const { link, size } = await findCdn(fn);
+        out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Recovery", size, date: relDate, link });
+      }
+      if (out.length > 0) break;
     }
     if (out.length === 0) {
       const uni = await queryUniversalWeb(v, codename);
