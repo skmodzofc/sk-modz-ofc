@@ -347,6 +347,20 @@ function decodeXmDevalue(arr) {
   return resolve(0);
 }
 
+async function resolveXmGoHref(href, hdrs) {
+  if (!href) return "";
+  const full = href.startsWith("http") ? href : "https://xmfirmwareupdater.com" + href;
+  try {
+    const r = await fetch(full, { headers: hdrs, redirect: "manual", signal: AbortSignal.timeout(7000) });
+    const loc = r.headers.get("location");
+    if (loc && /^https?:\/\//i.test(loc)) return toFast(loc);
+    const txt = await r.text().catch(() => "");
+    const m = txt.match(/https?:\/\/(?:cdnorg|bn|ultimateota|bigota)\.d\.miui\.com\/[^"'\s<>\\]+\.(?:tgz|zip)/i);
+    if (m) return toFast(m[0]);
+  } catch {}
+  return full;
+}
+
 async function queryArchive(codename, verQuery) {
   try {
     let v = verQuery.trim().toUpperCase().replace(/[()]/g, ".");
@@ -364,23 +378,12 @@ async function queryArchive(codename, verQuery) {
     const seen = new Set();
     const dbg = [];
     globalThis.__xmArchDebug = dbg;
-    const getGb = async (u) => { try { const b = await getSize(u); return (b / 1073741824).toFixed(2) + " GB"; } catch { return null; } };
-    const findCdn = async (fname) => {
-      const cdns = ["https://cdnorg.d.miui.com", "https://bn.d.miui.com", "https://ultimateota.d.miui.com", "https://bigota.d.miui.com"];
-      for (const base of cdns) {
-        const u = base + "/" + v + "/" + fname;
-        const sz = await getGb(u);
-        if (sz) return { link: u, size: sz };
-      }
-      return { link: "https://cdnorg.d.miui.com/" + v + "/" + fname, size: "Archive" };
-    };
-
-    // 1. Primary: XM Firmware Updater SvelteKit __data.json (works on Zero-Bot datacenter IPs)
     const basePath = v.startsWith("V") ? "miui" : "hyperos";
     const jsonUrls = [
       "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable/" + encodeURIComponent(v) + "/__data.json",
       "https://xmfirmwareupdater.com/" + basePath + "/" + encodeURIComponent(codename) + "/stable%20beta/" + encodeURIComponent(v) + "/__data.json"
     ];
+
     for (const ju of jsonUrls) {
       const j = await fetch(ju, { headers: hdrs, signal: AbortSignal.timeout(10000) })
         .then(r => { dbg.push("xmj:" + r.status); return r.ok ? r.json() : null; })
@@ -393,32 +396,24 @@ async function queryArchive(codename, verQuery) {
         for (const vr of variants) {
           const files = Array.isArray(vr?.files) ? vr.files : [];
           for (const f of files) {
-            const rawStr = JSON.stringify(f || {});
-            const mType = /fastboot/i.test(String(f?.type || f?.method || "")) || /\.tgz/i.test(rawStr) ? "Fastboot" : "Recovery";
-            const urlM = rawStr.match(/https?:\/\/(?:cdnorg|bn|ultimateota|bigota)\.d\.miui\.com\/[^"'\s<>\\]+\.(?:tgz|zip)/i);
-            const fnM = rawStr.match(/[a-zA-Z0-9_.-]+\.(?:tgz|zip)/i);
-            const dedupKey = mType + ":" + (fnM ? fnM[0] : (urlM ? urlM[0] : ""));
-            if (!dedupKey || dedupKey.endsWith(":") || seen.has(dedupKey)) continue;
-            seen.add(dedupKey);
-            let link = urlM ? toFast(urlM[0]) : "";
-            let size = String(f?.size || "");
-            if (!link && fnM) {
-              const found = await findCdn(fnM[0]);
-              link = found.link;
-              if (!size) size = found.size;
-            }
-            if (!link) continue;
-            if (!size) size = (await getGb(link)) || mType;
+            if (!f || !f.href) continue;
+            const kind = String(f.kind || "").toLowerCase();
+            const method = kind === "fastboot" ? "Fastboot" : (kind === "recovery" ? "Recovery" : "");
+            if (!method || seen.has(method + ":" + f.href)) continue;
+            seen.add(method + ":" + f.href);
+            const link = await resolveXmGoHref(f.href, hdrs);
+            const bytes = Number(f.size || 0);
+            const size = bytes > 0 ? (bytes / 1073741824).toFixed(2) + " GB" : method;
             out.push({
               device: vr.name || codename,
               codename: vr.codename || codename,
               region: getRegion(vr.codename || codename, v),
               version: v,
               android: String(vr.android || (v.startsWith("V") ? "MIUI" : "HyperOS")),
-              branch: "Stable",
-              method: mType,
+              branch: String(vr.branch || "Stable"),
+              method,
               size,
-              date: String(f?.date || vr.date || "Archive").slice(0, 10),
+              date: String(f.date || vr.date || "Archive").slice(0, 10),
               link
             });
           }
@@ -426,29 +421,6 @@ async function queryArchive(codename, verQuery) {
       }
       if (out.length > 0) break;
     }
-
-    // 2. Fallback: raw filename scan on XM JSON text (in case schema changes)
-    if (out.length === 0) {
-      const escV = v.replace(/\./g, "\\.");
-      const tgzNameRx = new RegExp("[a-z0-9_]+_images_" + escV + "_[^\"'\\s<>\\)]+\\.tgz", "gi");
-      const zipNameRx = new RegExp("(?:miui_[a-z0-9_]+_" + escV + "_[^\"'\\s<>\\)]+|[a-z0-9_]+-ota_full-" + escV + "-[^\"'\\s<>\\)]+)\\.zip", "gi");
-      for (const ju of jsonUrls) {
-        const txt = await fetch(ju, { headers: hdrs, signal: AbortSignal.timeout(10000) }).then(r => r.ok ? r.text() : "").catch(() => "");
-        if (!txt) continue;
-        for (const fn of Array.from(new Set(txt.match(tgzNameRx) || [])).slice(0, 1)) {
-          if (seen.has("Fastboot:" + fn)) continue; seen.add("Fastboot:" + fn);
-          const { link, size } = await findCdn(fn);
-          out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Fastboot", size, date: "Archive", link });
-        }
-        for (const fn of Array.from(new Set(txt.match(zipNameRx) || [])).slice(0, 1)) {
-          if (seen.has("Recovery:" + fn)) continue; seen.add("Recovery:" + fn);
-          const { link, size } = await findCdn(fn);
-          out.push({ device: codename, codename, region: getRegion(codename, v), version: v, android: v.startsWith("V") ? "MIUI" : "HyperOS", branch: "Stable", method: "Recovery", size, date: "Archive", link });
-        }
-        if (out.length > 0) break;
-      }
-    }
-
     dbg.push("out:" + out.length);
     return out;
   } catch (e) {
