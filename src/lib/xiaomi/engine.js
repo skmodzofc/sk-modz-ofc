@@ -269,7 +269,7 @@ async function queryLiveXiaomi(codename, region = "global") {
 }
 
 async function queryUniversalWeb(v, codename = "") {
-  const out = []; const dbg = []; globalThis.__xmArchDebug = dbg;
+  const out = [];
   const getGb = async (u) => { try { const b = await getSize(u); return (b / 1073741824).toFixed(2) + " GB"; } catch { return null; } };
   try {
     const q1 = encodeURIComponent(`"${v}"`);
@@ -336,6 +336,7 @@ async function queryArchive(codename, verQuery) {
       "Accept-Language": "en-US,en;q=0.9"
     };
     const out = [];
+    const dbg = []; globalThis.__xmArchDebug = dbg;
     const seen = new Set();
     const getGb = async (u) => { try { const b = await getSize(u); return (b / 1073741824).toFixed(2) + " GB"; } catch { return null; } };
     const findCdn = async (fname) => {
